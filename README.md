@@ -36,9 +36,9 @@ A typical run:
   <img src=".github/images/workflow-handoff.png" alt="What each skill hands to the next: design spec, plan of commits, branch, verdict" width="100%">
 </p>
 
-## <img src=".github/images/excalidraw-logo.svg" alt="Excalidraw" height="30" align="center"> `/engineering:visualize`: real Excalidraw diagrams from your code
+## <img src=".github/images/excalidraw-logo.svg" alt="Excalidraw" height="28" align="center"> visualize
 
-Ask for a diagram of any flow, request path or architecture and get an editable **Excalidraw** board (`.excalidraw` plus a PNG), drawn from the code in your repo. Open it on [excalidraw.com](https://excalidraw.com), move a box, and the arrows follow. It works in every phase: map the current code while planning, sketch a system design, or explain a commit during review.
+**Editable Excalidraw diagrams, generated from your code.** Run it with `/engineering:visualize`. Ask for a diagram of any flow, request path or architecture and get an editable **Excalidraw** board (`.excalidraw` plus a PNG), drawn from the code in your repo. Open it on [excalidraw.com](https://excalidraw.com), move a box, and the arrows follow. It works in every phase: map the current code while planning, sketch a system design, or explain a commit during review.
 
 ```
 /engineering:visualize how does checkout work in this repo
@@ -56,7 +56,7 @@ Ask for a diagram of any flow, request path or architecture and get an editable 
 - **Detail on request:** say *HLD* for a 30-second overview, *LLD* for fields and error codes, or *deep dive* for one function.
 - **Self-checking:** a built-in lint catches overlaps, arrows through text and broken bindings before you see the board.
 
-Boards are saved to `diagrams/` in your project. The first run builds a small offline renderer once and needs Node 18+ and Python 3. The two phase diagrams above were drawn with this skill. Not affiliated with Excalidraw.
+Boards are saved to `diagrams/` in your project. The first run builds a small offline renderer once and needs Node 18+ and Python 3. Not affiliated with Excalidraw.
 
 ## Install
 
