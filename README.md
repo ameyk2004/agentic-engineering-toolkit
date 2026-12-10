@@ -4,13 +4,28 @@
 
 # Agentic Engineering Toolkit
 
-**Claude Code skills for AI-assisted development where the engineer stays in charge.** Plan, build and review every feature with AI, without turning into a spectator or shipping code you never understood.
+Claude Code skills to plan, build and review features with AI. You make the decisions, AI assists.
 
-## Why
+AI can now plan, write and review a whole feature. If you let it do all three, it makes the decisions and you just approve them. These skills turn that around. For each phase of a feature there is one skill. **You make the decisions. AI does the supporting work:**
 
-AI can now plan, write and review a whole feature. Hand it all three phases and you are approving, not engineering. The evidence points the same way: in an [Anthropic trial](https://www.anthropic.com/research/AI-assistance-coding-skills), developers who learned a library with AI scored 17% lower on a comprehension test, and [METR](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) found experienced developers were 19% slower with AI while believing they were 20% faster.
+- **Plan:** you propose the design. AI asks questions, explains the current code and checks your design against standards.
+- **Build:** you approve the plan. AI builds it, one clean commit per task.
+- **Review:** you read the code. AI catches what you missed.
 
-This toolkit keeps you in all three phases, with the right split of work between you and the AI:
+## Install
+
+Run these two lines inside Claude Code:
+
+```
+/plugin marketplace add ameyk2004/agentic-engineering-toolkit
+/plugin install engineering@agentic-engineering-toolkit
+```
+
+Then run `/reload-plugins` and type `/engineering:` to see the skills.
+
+Update: `/plugin marketplace update agentic-engineering-toolkit` · Remove: `/plugin uninstall engineering@agentic-engineering-toolkit`
+
+## The three phases
 
 <p align="center">
   <img src=".github/images/hld-three-phases.png" alt="Three phases: Plan led by you, Build led by AI, Review by you and AI together" width="100%">
@@ -18,7 +33,7 @@ This toolkit keeps you in all three phases, with the right split of work between
 
 ## The three skills
 
-| Phase | Skill | Who leads | Why it matters |
+| Phase | Skill | Who leads | What it does |
 |---|---|---|---|
 | **1. Plan** | `/engineering:design-discussion` | **You** | You propose the design and AI asks, explains and checks it against real standards. No design is accepted blindly. Ends in one spec. |
 | **2. Build** | `/engineering:execution-plan` | **AI**, after you approve | The spec becomes a plan of logical commits. Parallel agents build it, one clean commit per task, with the right model for each. |
@@ -36,7 +51,7 @@ A typical run:
   <img src=".github/images/workflow-handoff.png" alt="What each skill hands to the next: design spec, plan of commits, branch, verdict" width="100%">
 </p>
 
-## <img src=".github/images/excalidraw-logo.svg" alt="Excalidraw" height="28" align="center"> visualize
+## visualize
 
 **Editable Excalidraw diagrams, generated from your code.** Run it with `/engineering:visualize`. Ask for a diagram of any flow, request path or architecture and get an editable **Excalidraw** board (`.excalidraw` plus a PNG), drawn from the code in your repo. Open it on [excalidraw.com](https://excalidraw.com), move a box, and the arrows follow. It works in every phase: map the current code while planning, sketch a system design, or explain a commit during review.
 
@@ -58,19 +73,6 @@ A typical run:
 
 Boards are saved to `diagrams/` in your project. The first run builds a small offline renderer once and needs Node 18+ and Python 3. Not affiliated with Excalidraw.
 
-## Install
-
-Run these two lines inside Claude Code:
-
-```
-/plugin marketplace add ameyk2004/agentic-engineering-toolkit
-/plugin install engineering@agentic-engineering-toolkit
-```
-
-Then run `/reload-plugins` and type `/engineering:` to see the skills.
-
-Update: `/plugin marketplace update agentic-engineering-toolkit` · Remove: `/plugin uninstall engineering@agentic-engineering-toolkit`
-
 ## Credits
 
-`visualize` bundles icon libraries from the [Excalidraw community collection](https://github.com/excalidraw/excalidraw-libraries). Details: [CREDITS.md](visualize/references/libraries/CREDITS.md). The Excalidraw logo is from [Simple Icons](https://simpleicons.org).
+`visualize` bundles icon libraries from the [Excalidraw community collection](https://github.com/excalidraw/excalidraw-libraries). Details: [CREDITS.md](visualize/references/libraries/CREDITS.md).
