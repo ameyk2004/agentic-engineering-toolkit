@@ -44,12 +44,12 @@ next to the short Python script that produced it.
 
 ## Install
 
-This skill lives in `skills/visualize/` of the agentic-engineering-toolkit.
+This skill lives in `visualize/` of the agentic-engineering-toolkit.
 Copy (or symlink) that folder into your Claude Code skills directory:
 
 ```bash
 git clone https://github.com/ameyk2004/agentic-engineering-toolkit.git
-cp -r agentic-engineering-toolkit/skills/visualize ~/.claude/skills/visualize
+cp -r agentic-engineering-toolkit/visualize ~/.claude/skills/visualize
 bash ~/.claude/skills/visualize/scripts/setup.sh   # one-time: offline Excalidraw renderer + ELK (needs node + python3)
 ```
 

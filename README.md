@@ -49,8 +49,8 @@ Ask for a diagram of any flow, request path or architecture and get an editable 
 
 | | |
 |---|---|
-| ![system design](skills/visualize/references/examples/system-aws-serverless.png) | ![flow](skills/visualize/references/examples/flow-checkout.png) |
-| ![sequence](skills/visualize/references/examples/sequence-payment-retry.png) | ![scenario](skills/visualize/references/examples/scenario-multi-device-sync.png) |
+| ![system design](visualize/references/examples/system-aws-serverless.png) | ![flow](visualize/references/examples/flow-checkout.png) |
+| ![sequence](visualize/references/examples/sequence-payment-retry.png) | ![scenario](visualize/references/examples/scenario-multi-device-sync.png) |
 
 - **Reads the code first** and draws only what it found. Guesses are marked.
 - **Detail on request:** say *HLD* for a 30-second overview, *LLD* for fields and error codes, or *deep dive* for one function.
@@ -73,4 +73,4 @@ Update: `/plugin marketplace update agentic-engineering-toolkit` · Remove: `/pl
 
 ## Credits
 
-`visualize` bundles icon libraries from the [Excalidraw community collection](https://github.com/excalidraw/excalidraw-libraries). Details: [CREDITS.md](skills/visualize/references/libraries/CREDITS.md). The Excalidraw logo is from [Simple Icons](https://simpleicons.org).
+`visualize` bundles icon libraries from the [Excalidraw community collection](https://github.com/excalidraw/excalidraw-libraries). Details: [CREDITS.md](visualize/references/libraries/CREDITS.md). The Excalidraw logo is from [Simple Icons](https://simpleicons.org).
