@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import render  # noqa: E402
-from render import lint, compact, summary  # noqa: E402
+from render import lint, compact, summary, board_lint  # noqa: E402
 
 _n = [0]
 
@@ -249,6 +249,109 @@ def test_arrow_through_unrelated_box():
     assert has(issues, "arrow passes through a rectangle"), issues
 
 
+# ------------------------------------------------- arrows vs arrows / labels ----
+def test_crossing_arrows_are_counted_with_coordinates():
+    a1 = arrow((0, 100), (400, 100))
+    a2 = arrow((200, 0), (200, 300))
+    a3 = arrow((300, 0), (300, 300))
+    issues = lint(scene(a1, a2, a3))
+    hit = [i for i in issues if "arrows cross" in i]
+    assert hit and "2 crossings at (200,100), (300,100)" in hit[0], issues
+
+
+def test_arrows_meeting_at_a_shared_end_do_not_cross():
+    a1 = arrow((0, 100), (200, 100))
+    a2 = arrow((200, 100), (200, 300))            # starts where a1 ends
+    a3 = arrow((100, 0), (100, 100))              # T-junction onto a1's line, ends there
+    assert not has(lint(scene(a1, a2, a3)), "arrows cross")
+
+
+def test_shared_segment_at_distance_zero():
+    a1 = arrow((0, 100), (300, 100), (300, 300))
+    a2 = arrow((100, 100), (250, 100), (250, -100))   # 150px on a1's line
+    assert has(lint(scene(a1, a2)), "arrows share a segment")
+    b1 = arrow((0, 100), (300, 100))
+    b2 = arrow((290, 100), (305, 100), (305, 300))     # only 10px overlap
+    assert not has(lint(scene(b1, b2)), "arrows share a segment")
+
+
+def test_arrowhead_on_a_label_or_zone_title():
+    zone = rect(0, 0, 600, 400, strokeStyle="dashed", strokeColor="#868e96")
+    title = text(16, 12, "Data", 16)
+    tw = render.text_width("Data", 16)
+    ar = arrow((40, 200), (16 + tw / 2, 24))                 # tip lands inside the zone title
+    issues = lint(scene(zone, title, ar))
+    assert has(issues, "arrowhead on text") and "Data" in " ".join(issues), issues
+    ok = arrow((40, 200), (16 + tw / 2, 60))
+    assert not has(lint(scene(zone, title, ok)), "arrowhead on text")
+
+
+def test_free_label_far_from_its_own_arrow():
+    g = ["edge1"]
+    ar = arrow((0, 100), (400, 100), groupIds=g)
+    near = text(150, 70, "near label", 16, groupIds=g)
+    assert not has(lint(scene(ar, near)), "far from its arrow")
+    far = text(150, 10, "far label", 16, groupIds=g)          # ~70px above the line
+    issues = lint(scene(ar, far))
+    assert has(issues, "label far from its arrow"), issues
+
+
+def test_free_own_label_on_its_line_is_flagged():
+    g = ["edge2"]
+    ar = arrow((100, 0), (100, 300), groupIds=g, strokeStyle="dashed")
+    lab = text(60, 140, "publish per channel", 16, groupIds=g)   # sits on the vertical run
+    assert has(lint(scene(ar, lab)), "dashed arrow crosses text")
+
+
+def test_bound_label_centred_on_its_run_is_fine_but_off_centre_is_not():
+    ar = arrow((100, 0), (100, 300))
+    s_ = "consume"
+    tw = render.text_width(s_, 16)
+    centred = text(100 - tw / 2, 140, s_, 16, textAlign="center", containerId=ar["id"])
+    ar["boundElements"] = [{"type": "text", "id": centred["id"]}]
+    assert lint(scene(ar, centred)) == []
+    off = text(100 - tw * 0.1, 140, s_, 16, textAlign="center", containerId=ar["id"])
+    ar["boundElements"] = [{"type": "text", "id": off["id"]}]
+    assert has(lint(scene(ar, off)), "stabs its own label")
+
+
+def test_mask_only_hides_what_is_drawn_below_it():
+    lab = text(0, 0, "masked label", 16, customData={"masked": True})
+    tw = render.text_width("masked label", 16)
+    mask = rect(-6, -4, tw + 12, 28, strokeColor="transparent", customData={"mask": True})
+    ln = arrow((40, -50), (40, 100))
+    assert lint(scene(ln, mask, lab)) == []                  # arrow below the mask: hidden
+    assert has(lint(scene(mask, lab, ln)), "arrow crosses text")   # arrow on top: visible
+
+
+def test_arrow_cutting_through_a_zone_but_not_a_lane():
+    zone = rect(400, 0, 300, 400, strokeStyle="dashed", strokeColor="#868e96")
+    title = text(416, 12, "Data", 16)
+    a, at = labelled(0, 150, 200, 80, "API")
+    b, bt = labelled(900, 150, 200, 80, "SES")
+    thru = bind(arrow((204, 190), (896, 190)), a, b)
+    issues = lint(scene(zone, title, a, at, b, bt, thru))
+    assert has(issues, "arrow cuts through a zone") and "'Data'" in " ".join(issues), issues
+    lanes = [rect(x, 0, 300, 400, strokeStyle="dashed", strokeColor="#868e96") for x in (0, 320, 640)]
+    a, at = labelled(40, 150, 200, 80, "A")
+    b, bt = labelled(680, 150, 200, 80, "B")
+    across = bind(arrow((244, 190), (676, 190)), a, b)
+    assert not has(lint(scene(*lanes, a, at, b, bt, across)), "cuts through a zone")
+
+
+# ------------------------------------------------------------------ budget ----
+def test_board_budget_and_portrait():
+    wide = board_lint(scene(rect(0, 0, 2600, 900)))
+    assert len(wide) == 1 and "over one-screen budget: 2600×900" in wide[0], wide
+    tall = board_lint(scene(rect(0, 0, 900, 1200)))
+    assert len(tall) == 1 and "portrait board" in tall[0], tall
+    assert board_lint(scene(rect(0, 0, 2000, 1100))) == []
+    seq = scene(rect(0, 0, 900, 1200), arrow((100, 100), (100, 1100), kind="line"),
+                arrow((400, 100), (400, 1100), kind="line"))
+    assert board_lint(seq) == []                            # sequences may run tall
+    assert lint(scene(rect(0, 0, 3000, 3000))) == []        # budget isn't an element defect
+
+
 # ----------------------------------------------------------------- report ----
 def test_compact_dedupes_and_caps():
     texts = [text(0, i * 10, f"line {i}", 20) for i in range(12)]      # 11 overlapping pairs+
@@ -321,6 +424,14 @@ def test_viz_smoke_lint_only():
         assert p.returncode == 1 and "ERROR boundElements → missing element" in p.stdout, p.stdout
         assert _viz(tmp, "boom.py", "--no-png").returncode == 2
         assert _viz(tmp, "silent.py", "--no-png").returncode == 2
+        # model checks printed by the build land in the file's block; check: ERROR fails the run
+        chk = BUILD.replace("{BAD}", "0").replace('print("hello from the build")',
+                                                  'print("check: WARN lonely node"); print("check: ERROR no edges")')
+        Path(tmp, "checked.py").write_text(chk)
+        p = _viz(tmp, "checked.py", "--no-png")
+        block = p.stdout.split("── out/tiny.excalidraw")[1]
+        assert "check: WARN lonely node" in block and "check: ERROR no edges" in block, p.stdout
+        assert block.index("check:") < block.index("lint: clean") and p.returncode == 1, p.stdout
 
 
 def test_viz_smoke_png_crop_embed():
@@ -340,8 +451,17 @@ def test_viz_smoke_png_crop_embed():
         png = Path(tmp, "out", "tiny.png")
         assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and "png: out/tiny.png" in p.stdout, p.stdout
         p = _viz(tmp, "out/tiny.excalidraw", "--crop", "0,0,100,40")
-        assert p.returncode == 0 and Path(tmp, "out", "tiny.crop.png").exists(), p.stdout + p.stderr
+        assert p.returncode == 0, p.stdout + p.stderr
         assert "png 300×120 @3×" in p.stdout, p.stdout    # zoom fits ~1600 px, capped at 3×
+        crop = Path(p.stdout.split("png: ")[-1].strip())
+        assert crop.exists() and crop.parent == render.CROP_DIR, crop   # never in the diagrams folder
+        assert not list(Path(tmp, "out").glob("*crop*")) and "lint" not in p.stdout
+        runs = Path(tmp, "runs.txt")
+        Path(tmp, "counted.py").write_text(BUILD.replace("{BAD}", "0") + "open('runs.txt', 'a').write('x')\n")
+        assert _viz(tmp, "counted.py", "--no-png").returncode == 0 and runs.read_text() == "x"
+        p = _viz(tmp, "counted.py", "--crop", "0,0,100,40")     # reuses the build just made
+        assert p.returncode == 0 and runs.read_text() == "x", p.stdout + p.stderr
+        assert "tiny.crop-0_0_100_40.png" in p.stdout, p.stdout
         p = _viz(tmp, "out/tiny.excalidraw", "--embed")
         assert p.returncode == 0, p.stdout + p.stderr
         assert b"application/vnd.excalidraw+json" in png.read_bytes()

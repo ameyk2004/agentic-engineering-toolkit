@@ -29,6 +29,8 @@ them a simple layered fallback is used so the DSL still works.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import math
 import re
 
@@ -78,7 +80,7 @@ REC_SIZE, REC_MONO = 15, 13   # record / step titles (hand) and their fields (mo
 # Tier columns: clients | edge | gateway | services | async | data | external
 TIERS = {
     0: {"users", "user", "client", "browser", "mobile", "desktop", "laptop", "device", "iot", "person",
-        "terminal", "card", "attacker", "spa"},
+        "terminal", "card", "attacker", "spa", "initial"},
     1: {"dns", "cdn", "waf", "lb", "loadbalancer", "firewall", "proxy", "edge", "internet"},
     2: {"gateway", "api-gateway", "apigw", "ingress", "bff"},
     4: {"queue", "topic", "stream", "bus", "pubsub", "eventbus", "kafka", "events", "log"},
@@ -86,7 +88,7 @@ TIERS = {
         "datastore", "table", "index", "objectstore", "sql", "nosql", "docdb", "graphdb", "datalake",
         "disk", "file", "archive"},
     6: {"external", "saas", "thirdparty", "3rdparty", "cloud", "vendor", "provider", "idp", "payment",
-        "email", "sms", "push", "partner"},
+        "email", "sms", "push", "partner", "final"},
 }
 TIER_OF = {k: t for t, ks in TIERS.items() for k in ks}   # everything else: 3 (services)
 
@@ -115,7 +117,7 @@ BRANDS = {
     "firefox": "logo:firefox", "iceberg": "data:Iceberg", "trino": "data:Trino",
     "superset": "data:Superset", "presto": "data:Trino",
 }
-NO_KIND_ICON = {"service", "step", "app"}   # a generic box says nothing an icon would add
+NO_KIND_ICON = {"service", "step", "app", "final", "initial"}   # a generic box says nothing an icon would add
 # languages: informative on service / worker / function boxes when they lead the tech line
 LANGS = {"go": "logo:go", "golang": "logo:go", "python": "logo:python", "py": "logo:python",
          "java": "logo:openjdk", "jvm": "logo:openjdk", "kotlin": "logo:openjdk",
@@ -176,6 +178,19 @@ def _near(p, q, d: float = 40) -> bool:
     return abs(p[0] - q[0]) <= d and abs(p[1] - q[1]) <= d
 
 
+SIDES = ("auto", "above", "below", "left", "right")
+_SIDE_ALIAS = {"top": "above", "bottom": "below", "under": "below", "over": "above"}
+VIAS = ("top", "bottom", "left", "right")
+
+
+def _side(side: str) -> str:
+    """Normalise a note/record/steps side (top → above, bottom → below)."""
+    s_ = _SIDE_ALIAS.get(str(side).lower(), str(side).lower())
+    if s_ not in SIDES:
+        raise ValueError(f"side={side!r}: use one of {', '.join(SIDES)} (top/bottom also work)")
+    return s_
+
+
 def _overlap(a: Box, b: Box, pad: float = 0) -> bool:
     return not (a.right + pad <= b.x or b.right + pad <= a.x or a.bottom + pad <= b.y or b.bottom + pad <= a.y)
 
@@ -231,17 +246,20 @@ class System:
         self.engine = None        # "grid" | "tiers" | "elk" | "fallback", set by layout()
 
     # ---------------------------------------------------------------- model ----
-    def zone(self, id: str, label: str, parent: str | None = None, tone: str = "muted") -> "System":
-        """Dashed boundary region (VPC, region, trust zone). parent= nests it."""
+    def zone(self, id: str, label: str, parent: str | None = None, tone: str = "muted",
+             level: int = 1) -> "System":
+        """Dashed boundary region (VPC, region, trust zone). parent= nests it.
+        level= is the lowest detail level it appears at (it also vanishes when
+        none of its members is shown)."""
         self._declared.append(id)
-        self.zones[id] = {"id": id, "label": label, "parent": parent, "tone": tone}
+        self.zones[id] = {"id": id, "label": label, "parent": parent, "tone": tone, "lvl": int(level)}
         return self
 
-    def _add(self, id, label, kind, zone=None, at=None, tone=None, **extra) -> "System":
+    def _add(self, id, label, kind, zone=None, at=None, tone=None, level=1, **extra) -> "System":
         self._declared.append(id)
         n = {"id": id, "label": label, "kind": kind, "zone": zone, "tech": None, "note": None,
              "icon": None, "tone": tone, "at": tuple(at) if at is not None else None, "tier": None,
-             "badge": None, "w": None, "h": None}
+             "badge": None, "w": None, "h": None, "lvl": int(level)}
         n.update(extra)
         self.nodes[id] = n
         return self
@@ -249,7 +267,8 @@ class System:
     def node(self, id: str, label: str, kind: str = "service", zone: str | None = None,
              tech: str | None = None, note: str | None = None, icon=_AUTO,
              tone: str | None = None, at: tuple | None = None, tier: int | None = None,
-             badge: tuple | None = None, w: float | None = None, h: float | None = None) -> "System":
+             badge: tuple | None = None, w: float | None = None, h: float | None = None,
+             level: int = 1) -> "System":
         """A component. kind picks the shape (db/cache/bucket → cylinder, queue/topic
         → slotted box, else rounded box) and the tier column. Icon precedence:
         icon= ("aws:S3", "logo:stripe"; None = none) > a brand named in tech
@@ -257,37 +276,48 @@ class System:
         already say what they are). tech = mono line under the label (L≥2); note =
         small muted text beside it (L≥3); at=(col, row) places it on the grid;
         tier= overrides the tier column; badge=("Paid", "ok") draws a small
-        status pill inside the box."""
-        return self._add(id, label, (kind or "service").lower(), zone, at, tone, tech=tech, note=note,
+        status pill inside the box. level= is the lowest detail level the box
+        appears at (System(level=1) is the HLD); hidden boxes take their edges."""
+        return self._add(id, label, (kind or "service").lower(), zone, at, tone, level, tech=tech, note=note,
                          icon=icon, tier=tier, badge=badge, w=w, h=h)
 
     def card(self, id: str, header: str, at: tuple | None = None, logo: str | None = None,
              button: str | None = None, caption: str | None = None, body: str | None = None,
              tone: str = "blue", zone: str | None = None, w: float | None = None,
-             h: float | None = None) -> "System":
+             h: float | None = None, level: int = 1) -> "System":
         """Environment card — the browser / device / app a flow starts from: thin
         colored outline, sans header with a small logo ("Mac · Chrome   Shop SPA"),
         dashed divider, an inner button box, monospace body, a caption."""
-        return self._add(id, header, "card", zone, at, tone, icon=logo, button=button,
+        return self._add(id, header, "card", zone, at, tone, level, icon=logo, button=button,
                          caption=caption, body=body, w=w, h=h)
 
     def state(self, id: str, text: str, tone: str = "ok", at: tuple | None = None,
-              zone: str | None = None) -> "System":
+              zone: str | None = None, level: int = 1) -> "System":
         """Colored state words instead of a decision diamond ("Cart EMPTY" red,
         "Cart VALID" green). Arrows can leave from / arrive at them."""
-        return self._add(id, text, "state", zone, at, tone)
+        return self._add(id, text, "state", zone, at, tone, level)
+
+    def initial(self, id: str, at: tuple | None = None, zone: str | None = None, level: int = 1) -> "System":
+        """State-machine start: a filled dot."""
+        return self._add(id, "", "initial", zone, at, None, level)
+
+    def final(self, id: str, label: str | None = None, at: tuple | None = None, tone: str | None = None,
+              zone: str | None = None, level: int = 1) -> "System":
+        """State-machine end: a bullseye, or — with a label — a state box with a
+        double border (a terminal state such as CANCELLED)."""
+        return self._add(id, label or "", "final", zone, at, tone, level)
 
     def image(self, id: str, path: str, at: tuple | None = None, w: float = 480,
-              caption: str | None = None, zone: str | None = None) -> "System":
+              caption: str | None = None, zone: str | None = None, level: int = 1) -> "System":
         """An embedded screenshot (png/jpg/svg) with its URL caption above it."""
-        return self._add(id, caption or "", "image", zone, at, None, path=str(path), w=w)
+        return self._add(id, caption or "", "image", zone, at, None, level, path=str(path), w=w)
 
     def record(self, target: str, title: str, fields: str | None = None, side: str = "auto",
                tone: str | None = None) -> "System":
         """Record note beside a node for a write: title in hand font
         ("WRITE orders"), fields in mono ("order_id · cart_id\nstatus = PENDING")."""
         self.anns.append({"kind": "record", "target": target, "title": title, "fields": fields,
-                          "side": side, "tone": tone})
+                          "side": _side(side), "tone": tone})
         return self
 
     def steps(self, target: str, items: list, side: str = "auto", start: int = 1) -> "System":
@@ -297,13 +327,13 @@ class System:
         for it in items:
             it = (it,) if isinstance(it, str) else tuple(it)
             norm.append((it[0], it[1] if len(it) > 1 else None, it[2] if len(it) > 2 else None))
-        self.anns.append({"kind": "steps", "target": target, "items": norm, "side": side, "start": start})
+        self.anns.append({"kind": "steps", "target": target, "items": norm, "side": _side(side), "start": start})
         return self
 
     def note(self, target: str, text: str, side: str = "auto", tone: str = "muted",
              mono: bool = False) -> "System":
         """Small side note beside a node (muted by default; mono=True for values)."""
-        self.anns.append({"kind": "note", "target": target, "text": text, "side": side, "tone": tone,
+        self.anns.append({"kind": "note", "target": target, "text": text, "side": _side(side), "tone": tone,
                           "mono": mono})
         return self
 
@@ -316,21 +346,82 @@ class System:
 
     def edge(self, src: str, dst: str, label: str | None = None, async_: bool = False,
              tone: str | None = None, step=None, detail: str | None = None,
-             via: str | None = None) -> "System":
-        """A labelled interaction src → dst. async_=True draws it dashed. step= sets
+             via: str | None = None, level: int = 1, _fan=None) -> "System":
+        """A labelled interaction src → dst (either may be a list: one edge per pair,
+        an identical label is drawn once; either may be a zone id). Two edges between
+        the same pair become one arrow with stacked labels. async_=True draws it dashed. step= sets
         the number explicitly ("R1", 4) or False for none; otherwise edges are
         numbered in insertion order when the System is numbered. detail = muted mono
         line under the label (flows L≥3, architecture L≥4). via="bottom"|"top"|"left"|"right" (grid/tier
         layouts) routes it through a channel outside everything — the return loop."""
-        if via is not None and via not in ("bottom", "top", "left", "right"):
-            raise ValueError("via must be bottom | top | left | right")
+        if via is not None and via not in VIAS:
+            raise ValueError(f"via={via!r}: use one of {', '.join(VIAS)} (or None)")
+        if isinstance(src, (list, tuple)) or isinstance(dst, (list, tuple)):   # fan-out / fan-in
+            fan = object()   # one call = one label, one step number
+            for a in (src if isinstance(src, (list, tuple)) else [src]):
+                for b in (dst if isinstance(dst, (list, tuple)) else [dst]):
+                    self.edge(a, b, label, async_, tone, step, detail, via, level, _fan=fan)
+            return self
         self.edges.append({"src": src, "dst": dst, "label": label, "async": async_, "tone": tone,
+                           "lvl": int(level), "fan": _fan,
                            "step": step, "detail": detail, "via": via, "i": len(self.edges)})
         return self
 
     # ---------------------------------------------------------------- check ----
     def check(self) -> list[str]:
-        """Model lint: ERROR lines must be fixed, WARN lines are judgment calls."""
+        """Model lint: ERROR lines must be fixed, WARN lines are judgment calls.
+        Errors come from the whole model; warnings from what this level shows."""
+        errs = [p_ for p_ in self._check_body() if p_.startswith("ERROR")]
+        with self._view():
+            warns = [p_ for p_ in self._check_body() if not p_.startswith("ERROR")]
+            shown = [n for n in self.nodes.values() if n["kind"] not in ("state", "image", "initial", "final")]
+        if self.level <= 1 and len(shown) > 7:
+            warns.append(f"WARN: HLD should be ≤7 boxes ({len(shown)} shown) — mark details level=2")
+        out = []
+        for p_ in errs + warns:
+            if p_ not in out:
+                out.append(p_)
+        return out
+
+    @contextmanager
+    def _view(self):
+        """Swap in what self.level shows: nodes/edges/zones marked level ≤ it, zones
+        that still hold a member, edges whose ends are both shown (renumbered)."""
+        if getattr(self, "_in_view", False):
+            yield
+            return
+        full = (self.nodes, self.edges, self.zones, self.anns, self.outcomes)
+        L = self.level
+        nodes = {k: n for k, n in self.nodes.items() if n.get("lvl", 1) <= L}
+        keep = set()
+        for n in nodes.values():
+            keep.update(z for z in self._zone_chain(n["zone"] or "") if self.zones[z].get("lvl", 1) <= L)
+        zones = {}
+        for z in self.zones:
+            if z in keep:
+                par = self.zones[z]["parent"]
+                chain = [c for c in self._zone_chain(par or "") if c in keep]
+                zones[z] = {**self.zones[z], "parent": chain[-1] if chain else None}
+        vis = {}
+        for k, n in nodes.items():
+            chain = [c for c in self._zone_chain(n["zone"] or "") if c in zones]
+            vis[k] = {**n, "zone": chain[-1] if chain else (n["zone"] if n["zone"] not in self.zones else None)}
+        ends = set(vis) | set(zones)
+        edges = []
+        for e in self.edges:
+            if e.get("lvl", 1) <= L and e["src"] in ends and e["dst"] in ends:
+                edges.append({**e, "i": len(edges)})
+        anns = [a for a in self.anns if a["target"] in vis]
+        outs = [o if not o["near"] or o["near"] in vis else {**o, "near": None} for o in self.outcomes]
+        self.nodes, self.edges, self.zones, self.anns, self.outcomes = vis, edges, zones, anns, outs
+        self._in_view = True
+        try:
+            yield
+        finally:
+            self.nodes, self.edges, self.zones, self.anns, self.outcomes = full
+            self._in_view = False
+
+    def _check_body(self) -> list[str]:
         out = []
         seen = set()
         for i in self._declared:
@@ -350,21 +441,28 @@ class System:
         for e in self.edges:
             name = f"edge {e['src']}→{e['dst']}"
             for end in (e["src"], e["dst"]):
-                if end not in self.nodes:
-                    what = "is a zone, not a node" if end in self.zones else "unknown node"
-                    out.append(f"ERROR: {name}: {what} {end!r}")
+                if end not in self.nodes and end not in self.zones:
+                    out.append(f"ERROR: {name}: unknown node {end!r}")
             if e["dst"] in indeg:
                 indeg[e["dst"]] += 1
             touched.update((e["src"], e["dst"]))
+            for end in (e["src"], e["dst"]):   # an edge to a zone reaches its members
+                if end in self.zones:
+                    touched.update(k for k, n in self.nodes.items() if end in self._zone_chain(n["zone"] or ""))
             lab = (e["label"] or "").strip()
             if not lab:
-                out.append(f"ERROR: {name}: no label — say what travels (POST /x, INSERT t, publish e)")
+                if e["step"] is not None and e["step"] is not False:
+                    out.append(f"WARN: {name}: numbered but unlabeled — say what travels")
+                elif self.nodes.get(e["dst"], {}).get("kind") not in ("final",) and \
+                        self.nodes.get(e["src"], {}).get("kind") not in ("initial",):
+                    out.append(f"WARN: {name}: no label — fine for a structural link, otherwise say "
+                               f"what travels (POST /x, INSERT t, publish e)")
                 continue
             if re.sub(r"\s+", " ", lab.lower()).strip(" .") in VAGUE:
                 out.append(f"WARN: {name}: vague label {lab!r} — name the real call/query/event")
             if len(lab) > (60 if self._mode() == "grid" else 40):
                 out.append(f"WARN: {name}: label is {len(lab)} chars — keep ≤40, move detail to detail= or a note")
-        boxes = [n for n in self.nodes.values() if n["kind"] not in ("state", "image")]
+        boxes = [n for n in self.nodes.values() if n["kind"] not in ("state", "image", "initial", "final")]
         if self.level <= 3 and len(boxes) > 15:
             out.append(f"WARN: {len(boxes)} nodes at L{self.level} — split by C4 level/phase (≤15 per diagram)")
         for k, d in indeg.items():
@@ -396,9 +494,27 @@ class System:
             if n["at"] in cells:
                 out.append(f"ERROR: {n['id']!r} and {cells[n['at']]!r} share cell {n['at']}")
             cells[n["at"]] = n["id"]
+        if placed and len(placed) == len(self.nodes):   # a grid zone is the bbox of its members
+            for z in self.zones:
+                ms = [n["at"] for n in placed if z in self._zone_chain(n["zone"] or "")]
+                if not ms:
+                    continue
+                c0, c1 = min(c for c, _ in ms), max(c for c, _ in ms)
+                r0, r1 = min(r for _, r in ms), max(r for _, r in ms)
+                inside = [n["id"] for n in placed if c0 <= n["at"][0] <= c1 and r0 <= n["at"][1] <= r1
+                          and z not in self._zone_chain(n["zone"] or "")]
+                if inside:
+                    out.append(f"WARN: zone {z!r} spans cells ({c0},{r0})–({c1},{r1}) and would swallow "
+                               f"{inside} — move them out or put them in the zone")
         if self._mode() == "layered" and (self.anns or self.outcomes):
             out.append("WARN: records / steps / notes / outcomes are drawn by the grid and tier layouts only")
         out += self._check_numbering()
+        if self._mode() == "grid" and self.numbered is None:
+            explicit = [e for e in self.edges if e["step"] not in (None, False)]
+            silent = [e for e in self.edges if e["step"] is None and e["label"]]
+            if explicit and silent:
+                out.append(f"WARN: grid flows number only explicit step= — {len(silent)} labelled edges stay "
+                           f"unnumbered; pass numbered=True to count them all, or step=False to say so")
         return out
 
     def _check_numbering(self) -> list[str]:
@@ -406,7 +522,8 @@ class System:
         edge that jumps back to an entry point after the count has moved on."""
         if not self._numbered():
             return []
-        auto = [e for e in self.edges if e["step"] is None and e["src"] in self.nodes]
+        auto = [e for e in self.edges if e["step"] is None and e["src"] in self.nodes
+                and self.nodes[e["src"]]["kind"] != "initial"]
         has_in = {e["dst"] for e in self.edges}
         nums = {id(e): n for e, n in zip(self.edges, self._numbers())}
         for prev, e in zip(auto, auto[1:]):
@@ -423,7 +540,7 @@ class System:
         return tech, note
 
     @staticmethod
-    def _brand(tech: str | None, kind: str = "service"):
+    def _brand(tech: str | None, kind: str = "service", langs: bool = True):
         """The logo for the node's PRIMARY tech — the first "·" part of tech
         ("Postgres ×3" → logo:postgresql, "Kafka · key=id" → Kafka). Whole words
         only; a language counts only on service-like boxes ("Go · gRPC" on a
@@ -439,7 +556,7 @@ class System:
                 continue
             ref = BRANDS.get(t)
             if ref is None and t in LANGS:
-                ref = LANGS[t] if kind in SERVICE else None
+                ref = LANGS[t] if kind in SERVICE and langs else None
             elif ref is None and t not in NOT_BRANDS and len(t) >= 4:
                 try:
                     hits = icons.find(t, limit=4)
@@ -458,6 +575,23 @@ class System:
                 pass
         return None
 
+    def _langs_distinguish(self) -> bool:
+        """Language logos only help while they tell boxes apart: three or more boxes
+        with the same one (six Go services) and the board drops them all."""
+        key = (id(self.nodes), len(self.nodes))
+        cache = getattr(self, "_lang_cache", None)
+        if cache and cache[0] == key:
+            return cache[1]
+        count = {}
+        for n in self.nodes.values():
+            if n["icon"] is _AUTO and n["kind"] in SERVICE:
+                ref = self._brand(n["tech"], n["kind"])
+                if ref in LANGS.values():
+                    count[ref] = count.get(ref, 0) + 1
+        ok = not any(c >= 3 for c in count.values())
+        self._lang_cache = (key, ok)
+        return ok
+
     def _icon_ref(self, n: dict, shape: str = "box"):
         """Explicit icon= > the brand of the primary tech > the kind's icon (boxes
         only; a plain service gets none — the gear on every box is noise)."""
@@ -465,7 +599,7 @@ class System:
             return None
         ref = n["icon"]
         if ref is _AUTO:
-            ref = self._brand(n["tech"], n["kind"])
+            ref = self._brand(n["tech"], n["kind"], langs=self._langs_distinguish())
             if ref is None and shape == "box" and n["kind"] not in NO_KIND_ICON:
                 ref = getattr(icons, "KIND", {}).get(n["kind"])
                 if ref and ref.endswith("+label"):   # the node has its own label
@@ -485,6 +619,10 @@ class System:
             tw, th = text_size(n["label"], STATE_SIZE, HAND)
             return {"w": math.ceil(tw + 16), "h": math.ceil(th + 12), "shape": "state", "tw": tw, "th": th,
                     "note": None, "tech": None, "icon": None}
+        if k == "initial":
+            return {"w": 26, "h": 26, "shape": "initial", "note": None, "tech": None, "icon": None}
+        if k == "final" and not n["label"]:
+            return {"w": 32, "h": 32, "shape": "final", "note": None, "tech": None, "icon": None}
         if k == "image":
             iw, ih = _image_size(n["path"])
             w = n["w"] or 480
@@ -531,6 +669,51 @@ class System:
         return {"w": w, "h": h, "shape": "card", "note": None, "tech": None, "icon": n["icon"],
                 "bw": bw, "bodh": bodh, "ch": ch}
 
+    def _label_texts(self, wrap: float, det_level: int) -> list:
+        """Per edge: None when it is folded into another arrow, else {"text", "detail"}.
+        Parallel edges (same pair, same style) become one arrow with stacked lines;
+        an identical label on a fan-out / fan-in is said once; a step number is
+        glued to its first word with non-breaking spaces so wrapping never splits it."""
+        nums = self._numbers()
+        prim, first, hidden = {}, {}, set()
+        for e in self.edges:
+            key = (e["src"], e["dst"], e["async"], e["tone"], e.get("via"))
+            if e["src"] != e["dst"] and key in first:
+                prim[e["i"]] = first[key]
+                hidden.add(e["i"])
+            else:
+                first[key] = prim[e["i"]] = e["i"]
+        self._hidden = hidden
+        acc = {}
+        for e, num in zip(self.edges, nums):
+            lab = (e["label"] or "").strip()
+            lab = _wrap(lab, EDGE_SIZE, HAND, wrap) if lab else ""
+            if num and lab:
+                head, *rest = lab.split("\n")
+                txt = "\n".join([f"{num}\u00a0\u00a0{head}"] + rest)
+            else:
+                txt = num or lab
+            det = e["detail"] if self.level >= det_level and e["detail"] else None
+            t, d = acc.setdefault(prim[e["i"]], ([], []))
+            if txt:
+                t.append(txt)
+            if det:
+                d.append(det)
+        out, said = [], set()
+        for e in self.edges:
+            if e["i"] in hidden:
+                out.append(None)
+                continue
+            t, d = acc.get(e["i"], ([], []))
+            txt, det = "\n".join(t), "\n".join(d) or None
+            f = e.get("fan")   # only a single fan-out call draws its label once
+            if txt and f is not None:
+                if id(f) in said:
+                    txt, det = "", None
+                said.add(id(f))
+            out.append({"text": txt, "detail": det})
+        return out
+
     def _edge_text(self, e: dict, number: str | None) -> str:
         lab = (e["label"] or "").strip()
         lab = _wrap(lab, EDGE_SIZE, HAND, self.label_wrap) if lab else ""
@@ -551,14 +734,21 @@ class System:
     def _numbers(self) -> list[str | None]:
         out, k = [], 0
         numbered = self._numbered()
+        fan_no = {}   # one fan-out call shares one number
         for e in self.edges:
-            if e["step"] is False:
+            if e["step"] is False or (e["step"] is None and self.nodes.get(e["src"], {}).get("kind") == "initial"):
                 out.append(None)
             elif e["step"] is not None:
                 out.append(str(e["step"]))
             elif numbered:
+                f = e.get("fan")
+                if f is not None and f in fan_no:
+                    out.append(fan_no[f])
+                    continue
                 k += 1
                 out.append(str(k))
+                if f is not None:
+                    fan_no[f] = str(k)
             else:
                 out.append(None)
         return out
@@ -571,7 +761,7 @@ class System:
             zid = self.zones[zid]["parent"]
         return chain[::-1]   # outermost first
 
-    def elk_graph(self, sizes: dict, labels: list[dict]) -> dict:
+    def elk_graph(self, sizes: dict, labels: list[dict], wrap: bool = False) -> dict:
         """The ELK JSON graph (exposed for experimenting with options)."""
         sp = self.spacing
         horiz = self._dir in ("right", "left")
@@ -609,6 +799,15 @@ class System:
             "children": [],
             "edges": [],
         }
+        if wrap:   # fold a long strip into rows; ELK only wraps label-free graphs, so the
+            # labels get their room from the layer spacing and sit mid-segment later
+            room = max([(lab["box"][0] if horiz else lab["box"][1]) for lab in labels if lab] + [40])
+            root["layoutOptions"].update({
+                "elk.layered.wrapping.strategy": "MULTI_EDGE", "elk.aspectRatio": "1.6",
+                "elk.layered.wrapping.additionalEdgeSpacing":
+                    str(40 + (90 if any(e["src"] == e["dst"] for e in self.edges) else 0)),
+                "elk.layered.spacing.nodeNodeBetweenLayers": str(round(room + 70)),
+                "elk.spacing.nodeNode": str(round(80 * sp))})
         root["layoutOptions"].update({k: str(v).lower() if isinstance(v, bool) else str(v)
                                       for k, v in self.elk_options.items()})
         conts = {None: root}
@@ -644,12 +843,23 @@ class System:
                                     "layoutOptions": {"elk.nodeLabels.placement": note_place}}]
                 child["layoutOptions"] = {"elk.nodeLabels.placement": note_place,
                                           "elk.spacing.labelNode": "6"}
+            loop = [lab for e, lab in zip(self.edges, labels) if e["src"] == e["dst"] == nid
+                    and e["i"] not in getattr(self, "_hidden", ())]
+            if loop:   # reserve the room a self-loop and its label take above the box
+                lw = max([lb["w"] for lb in loop if lb] + [60])
+                lh = sum(lb["h"] for lb in loop if lb) + 44
+                child.setdefault("labels", []).append(
+                    {"id": nid + "__loop", "text": "", "width": lw, "height": lh,
+                     "layoutOptions": {"elk.nodeLabels.placement": "OUTSIDE V_TOP H_CENTER"}})
+                child.setdefault("layoutOptions", {})["elk.nodeLabels.placement"] = "OUTSIDE V_TOP H_CENTER"
             c["children"].append(child)
+        known = set(self.nodes) | set(conts) - {None}
         for e, lab in zip(self.edges, labels):
-            if e["src"] not in self.nodes or e["dst"] not in self.nodes:
+            if e["src"] not in known or e["dst"] not in known or e["i"] in getattr(self, "_hidden", ()) or \
+                    e["src"] == e["dst"] or e.get("via"):   # via= edges get our own detour channel
                 continue
             ed = {"id": f"e{e['i']}", "sources": [e["src"]], "targets": [e["dst"]]}
-            if lab:
+            if lab and not wrap:
                 ed["labels"] = [{"id": f"e{e['i']}__label", "text": lab["text"],
                                  "width": lab["box"][0], "height": lab["box"][1],
                                  "layoutOptions": {"elk.edgeLabels.inline": "true",
@@ -658,6 +868,10 @@ class System:
         return root
 
     def layout(self) -> dict:
+        with self._view():
+            return self._layout_view()
+
+    def _layout_view(self) -> dict:
         """Positions for everything. Grid / tier layouts return the grid geometry
         (engine "grid" | "tiers"); the layered layout returns nodes {id: Box},
         zones, edges [{points, label_center}], notes, w, h (engine "elk" |
@@ -672,7 +886,7 @@ class System:
         if mode == "layered":
             self._dir = self.direction if self.direction in DIRECTIONS else "right"
             return self._layout_once()
-        G = self._layout_grid()
+        G = self._fit_width(self._layout_grid())
         self.engine = "tiers"
         if self.direction != "auto" or not have_elk():
             return G
@@ -689,6 +903,72 @@ class System:
             self._dir = pick
         return L
 
+    BUDGET_W, BUDGET_H = 2400, 1300   # a board should fit one wide screen
+
+    def _overflow(self, G) -> float:
+        w, h = G["w"] + 90, G["h"] + 150   # + frame margins and title
+        return max(0.0, w - self.BUDGET_W) / self.BUDGET_W + max(0.0, h - self.BUDGET_H) / self.BUDGET_H
+
+    def _fit_width(self, G) -> dict:
+        """Tier board wider than the budget: try folding the async column into the
+        services column (when it is small), tighter gaps, and the external column
+        under the data column; keep the variant that fits with fewest crossings."""
+        if self._overflow(G) == 0:
+            return G
+        sig = (tuple(self.nodes), len(self.edges), self.level, self.spacing)
+        cached = getattr(self, "_fit_cache", None)
+        if cached and cached[0] == sig:
+            remap, mul, split = cached[1]
+        else:
+            tiers = {}
+            for n in self.nodes.values():
+                t = self._tier_of(n)
+                tiers[t] = tiers.get(t, 0) + 1
+            opts = []
+            if tiers.get(4, 0) <= 2:
+                opts.append(({4: 3}, 1.0))
+            opts.append(({}, 0.8))
+            ext_ok = 5 in tiers and 0 < tiers.get(6, 0) <= 2   # a few providers can sit under the data
+            if ext_ok:
+                opts.append(({6: 5}, 1.0))
+            opts += [({**a, **b}, m) for a, b, m in (({4: 3}, {6: 5}, 1.0), ({4: 3}, {}, 0.8),
+                                                      ({4: 3}, {6: 5}, 0.8), ({6: 5}, {}, 0.8))]
+            if G["w"] + 90 <= self.BUDGET_W:   # only too tall: spread crowded tiers, tighten
+                opts = [({}, 0.8)]
+            opts = [(r, m, False) for r, m in opts]
+            opts += [({}, 1.0, True), ({}, 0.8, True)]   # every call depth its own column
+            best = (self._overflow(G), self._quality(G), G["w"], ({}, 1.0, False))
+            for remap, mul, split in opts:
+                if (remap.get(4) and tiers.get(4, 0) > 2) or (remap.get(6) and not ext_ok):
+                    continue
+                G2 = self._variant(remap, mul, split)
+                cand = (self._overflow(G2), self._quality(G2), G2["w"], (remap, mul, split))
+                if (round(cand[0], 3), cand[1], cand[2]) < (round(best[0], 3), best[1], best[2]):
+                    best = cand
+            remap, mul, split = best[3]
+            self._fit_cache = (sig, (remap, mul, split))
+        return G if not remap and mul == 1.0 and not split else self._variant(remap, mul, split)
+
+    def _variant(self, remap: dict, mul: float, split: bool = False) -> dict:
+        orig = self.spacing
+        self._tier_remap, self.spacing, self._split_all = remap, orig * mul, split
+        try:
+            return self._layout_grid()
+        finally:
+            self._tier_remap, self.spacing, self._split_all = {}, orig, False
+
+    def _quality(self, G) -> float:
+        """Lower is better: crossings, crowded or misfit labels, long detours."""
+        bad = sum(1 for pl in G["placed"] if pl and (pl["bad"] or pl["fit"] < 0))
+        length = sum(abs(q[0] - p[0]) + abs(q[1] - p[1]) for r in G["routes"] if r
+                     for p, q in zip(r["pts"], r["pts"][1:]))
+        return self._crossings(G) + 2 * bad + self._parallel_runs(G["routes"]) + length / 4000
+
+    def _crossings(self, G) -> int:
+        segs = [(i, p, q) for i, r in enumerate(G["routes"]) if r for p, q in zip(r["pts"], r["pts"][1:])]
+        return sum(1 for a in range(len(segs)) for b in segs[a + 1:]
+                   if segs[a][0] != b[0] and self._seg_x(segs[a][1], segs[a][2], b[1], b[2]) == 1)
+
     def _score(self, w, h, G) -> float:
         """Smaller is better: far from a 16:10 landscape page, and large."""
         aspect = abs(math.log(max(w, 1) / max(h, 1) / 1.6))
@@ -697,15 +977,14 @@ class System:
 
     def _layout_once(self) -> dict:
         sizes = {k: self._measure_node(n) for k, n in self.nodes.items()}
-        nums = self._numbers()
         labels = []
-        for e, num in zip(self.edges, nums):
-            txt = self._edge_text(e, num)
+        for lt in self._label_texts(self.label_wrap, 4):
+            txt = lt and lt["text"]
             if not txt:
                 labels.append(None)
                 continue
             lw, lh = text_size(txt, EDGE_SIZE, HAND)
-            det = e["detail"] if self.level >= 4 and e["detail"] else None
+            det = lt["detail"]
             dw, dh = text_size(det, DETAIL_SIZE, MONO) if det else (0, 0)
             bw = max(lw, dw) + 2 * LABEL_PAD_X
             bh = lh + 2 * LABEL_PAD_Y + (2 * (dh + 4) if det else 0)
@@ -715,6 +994,13 @@ class System:
             try:
                 L = self._layout_elk(sizes, labels)
                 self.engine = "elk"
+                horiz = self._dir in ("right", "left")
+                long = L["w"] / max(L["h"], 1) if horiz else L["h"] / max(L["w"], 1)
+                layers = len({round(b.x if horiz else b.y) for b in L["nodes"].values()})
+                if long > 2.8 and layers >= 5 and not self.zones:   # a long chain: fold it into rows
+                    W = self._layout_elk(sizes, labels, wrap=True)
+                    if abs(math.log(W["w"] / max(W["h"], 1) / 1.6)) < abs(math.log(L["w"] / max(L["h"], 1) / 1.6)) - 0.3:
+                        L = W
                 return L
             except Exception as ex:  # fall through to the pure-python layout
                 self.elk_error = str(ex)
@@ -722,8 +1008,8 @@ class System:
         self.engine = "fallback"
         return L
 
-    def _layout_elk(self, sizes, labels) -> dict:
-        g = elk(self.elk_graph(sizes, labels))
+    def _layout_elk(self, sizes, labels, wrap: bool = False) -> dict:
+        g = elk(self.elk_graph(sizes, labels, wrap))
         nodes, zones, notes = {}, {}, {}
 
         def walk(c, ox, oy):
@@ -735,12 +1021,17 @@ class System:
                 else:
                     nodes[ch["id"]] = Box(x, y, ch["width"], ch["height"], None)
                     for lb in ch.get("labels", []):
-                        notes[ch["id"]] = (x + lb.get("x", 0), y + lb.get("y", 0))
+                        if lb.get("id", "").endswith("__note"):
+                            notes[ch["id"]] = (x + lb.get("x", 0), y + lb.get("y", 0))
         walk(g, 0, 0)
         by_id = {ed["id"]: ed for ed in g.get("edges", [])}
         edges = []
         for e, lab in zip(self.edges, labels):
             ed = by_id.get(f"e{e['i']}")
+            if e["src"] == e["dst"] and e["src"] in nodes and e["i"] not in getattr(self, "_hidden", ()):
+                edges.append({"points": self._loop_pts(nodes[e["src"]], "top"), "label_center": None,
+                              "loop": "top"})   # our own loop: ELK's self-loops are cramped
+                continue
             if not ed:
                 edges.append(None)
                 continue
@@ -756,6 +1047,23 @@ class System:
                 lb = ed["labels"][0]
                 center = (lb["x"] + lb["width"] / 2, lb["y"] + lb["height"] / 2)
             edges.append({"points": pts, "label_center": center})
+        # via= edges: a channel outside everything, cheapest of the side-step variants
+        allb = list(nodes.values()) + list(zones.values())
+        mini = {"boxes": nodes, "abox": [], "zones": zones}
+        nch = {}
+        for e, lab in zip(self.edges, labels):
+            via = e.get("via")
+            ends = {**zones, **nodes}
+            if not via or e["src"] not in ends or e["dst"] not in ends or e["src"] == e["dst"] or \
+                    e["i"] in getattr(self, "_hidden", ()):
+                continue
+            k = nch.get(via, 0)
+            nch[via] = k + 1
+            done = [ed["points"] for ed in edges if ed]
+            cands = self._channel_routes(ends[e["src"]], ends[e["dst"]], via, allb, 60 + 44 * k)
+            kind, _, _, pts = min(cands, key=lambda c: self._route_cost(c[0], c[3], e["src"], e["dst"], mini, done))
+            seg = max(zip(pts, pts[1:]), key=lambda pq: abs(pq[1][0] - pq[0][0]) + abs(pq[1][1] - pq[0][1]))
+            edges[e["i"]] = {"points": pts, "label_center": ((seg[0][0] + seg[1][0]) / 2, (seg[0][1] + seg[1][1]) / 2)}
         # snap the whole drawing onto the grid (one global shift keeps orthogonality)
         xs = [b.x for b in list(nodes.values()) + list(zones.values())]
         ys = [b.y for b in list(nodes.values()) + list(zones.values())]
@@ -929,7 +1237,8 @@ class System:
         gap_slot = {}
         raw, centers = [], []
         for i, (e, lab) in enumerate(zip(self.edges, labels)):
-            if e["src"] not in boxes or e["dst"] not in boxes:
+            if e["src"] not in boxes or e["dst"] not in boxes or e["src"] == e["dst"] or \
+                    e["i"] in getattr(self, "_hidden", ()):
                 raw.append(None)
                 centers.append(None)
                 continue
@@ -1008,7 +1317,8 @@ class System:
         """Column per node. Tiers order the columns; inside a crowded tier (4+
         nodes) services that call services spread out by call depth, so a call
         chain runs left to right instead of piling up in one column."""
-        tier = {k: self._tier_of(self.nodes[k]) for k in ids}
+        remap = getattr(self, "_tier_remap", None) or {}
+        tier = {k: remap.get(self._tier_of(self.nodes[k]), self._tier_of(self.nodes[k])) for k in ids}
         ins = {k: [] for k in ids}
         outs = {k: [] for k in ids}
         for e in self.edges:
@@ -1017,22 +1327,18 @@ class System:
                 outs[e["src"]].append(e["dst"])
         # a box fed only from a later tier moves up to it (a queue's consumer, a k8s
         # Service behind its Ingress) — unless it answers back to an earlier tier
-        for _ in range(len(ids)):
-            moved = False
-            for k in ids:
-                if self.nodes[k].get("tier") is not None or tier[k] == 0 or not ins[k]:
-                    continue
-                lo = min(tier[v] for v in ins[k])
-                if lo > tier[k] and not any(tier[v] < tier[k] for v in outs[k]):
-                    tier[k] = lo
-                    moved = True
-            if not moved:
-                break
+        base = dict(tier)   # one pass on the declared tiers: bumps never cascade round a cycle
+        for k in ids:
+            if self.nodes[k].get("tier") is not None or base[k] == 0 or not ins[k]:
+                continue
+            lo = min(base[v] for v in ins[k])
+            if lo > base[k] and not any(base[v] < base[k] for v in outs[k]):
+                tier[k] = lo
         depth = {k: 0 for k in ids}
         for t in set(tier.values()):
             members = [k for k in ids if tier[k] == t]
             intra = {k: [v for v in outs[k] if tier[v] == t] for k in members}
-            if len(members) < 4 or not any(intra.values()):
+            if (len(members) < 4 and not getattr(self, "_split_all", False)) or not any(intra.values()):
                 continue
             state, back = {}, set()
 
@@ -1052,8 +1358,26 @@ class System:
                     for v in intra[u]:
                         if (u, v) not in back and depth[v] < depth[u] + 1:
                             depth[v] = depth[u] + 1
-        keys = sorted({(tier[k], depth[k]) for k in ids})
-        return {k: keys.index((tier[k], depth[k])) for k in ids}
+        # a long chain split level by level becomes a strip: group consecutive levels
+        # when that brings the board much closer to a landscape page
+        def columns(m):
+            return {k: (tier[k], depth[k] // m) for k in ids}
+
+        def aspect_cost(cols):
+            groups = {}
+            for k, c in cols.items():
+                groups.setdefault(c, []).append(k)
+            w = sum(max(220, max(len(self.nodes[k]["label"]) * 11 + 80 for k in g)) + 200 for g in groups.values())
+            h = max(len(g) for g in groups.values()) * 160 + 80
+            return abs(math.log(w / h / 1.8))
+        best_m, best_c = 1, aspect_cost(columns(1))
+        for m in (range(2, max(depth.values(), default=0) + 2) if not getattr(self, "_split_all", False) else ()):
+            c = aspect_cost(columns(m))
+            if c < best_c - 0.3:
+                best_m, best_c = m, c
+        cols = columns(best_m)
+        keys = sorted(set(cols.values()))
+        return {k: keys.index(cols[k]) for k in ids}
 
     def _tier_cells(self) -> dict:
         """Columns by tier; zones become contiguous blocks of rows (within the
@@ -1202,16 +1526,14 @@ class System:
         free = (self.labels or ("free" if self._mode() == "grid" else "bound")) == "free"
         wrap = max(self.label_wrap, 320) if free else self.label_wrap
         out = []
-        for e, num in zip(self.edges, self._numbers()):
-            lab = (e["label"] or "").strip()
-            lab = _wrap(lab, EDGE_SIZE, HAND, wrap) if lab else ""
-            txt = f"{num}  {lab}" if num and lab else (num or lab)
+        # flows carry the request detail at L3; architecture views keep it for L4+
+        for lt in self._label_texts(wrap, 3 if self._mode() == "grid" else 4):
+            txt = lt and lt["text"]
             if not txt:
                 out.append(None)
                 continue
             lw, lh = text_size(txt, EDGE_SIZE, HAND)
-            # flows carry the request detail at L3; architecture views keep it for L4+
-            det = e["detail"] if self.level >= (3 if self._mode() == "grid" else 4) and e["detail"] else None
+            det = lt["detail"]
             dw, dh = text_size(det, DETAIL_SIZE, MONO) if det else (0, 0)
             out.append({"text": txt, "w": lw, "h": lh, "detail": det, "dw": dw, "dh": dh, "free": free,
                         "bw": max(lw, dw), "bh": lh + (dh + 4 if det else 0)})
@@ -1231,17 +1553,29 @@ class System:
         for a in anns:   # decide "auto" sides from where the edges attach (first pass ignores notes)
             a["_side"] = a["side"] if a["side"] != "auto" else "below"
         G = self._grid_geometry(cells, sizes, anns, colgap, rowgap, ncols, nrows)
-        self._pick_ann_sides(anns, self._route_all(G, cells, notes=False), G)
-        best, patience = None, 2
+        first = self._route_all(G, cells, notes=False)
+        self._pick_ann_sides(anns, first, G)
+        # a side carrying many arrows gets room for them ~26 px apart
+        count = {}
+        for i, r in enumerate(first):
+            if r and r["kind"] != "loop":
+                count[(self.edges[i]["src"], r["ss"])] = count.get((self.edges[i]["src"], r["ss"]), 0) + 1
+                count[(self.edges[i]["dst"], r["ts"])] = count.get((self.edges[i]["dst"], r["ts"]), 0) + 1
+        for (k, side), c in count.items():
+            if k in sizes and c > 2 and sizes[k]["shape"] in ("box", "cylinder", "queue", "card"):
+                need = math.ceil((26 * (c - 1) + 40) / GRID) * GRID
+                dim = "h" if side in ("left", "right") else "w"
+                sizes[k][dim] = max(sizes[k][dim], need)
+        best, patience = None, 3
         for it in range(12):
             G = self._grid_geometry(cells, sizes, anns, colgap, rowgap, ncols, nrows)
             routes = self._route_all(G, cells)
             placed = self._place_labels(G, routes, labels)
             grow = self._collisions(G, routes, placed, labels, cells, ncols, nrows)
-            bad = sum(1 for pl in placed if pl and (pl["bad"] or pl["fit"] < 0))
+            bad = sum(1 for pl in placed if pl and (pl["bad"] or pl["fit"] < 0)) + self._parallel_runs(routes)
             if best is None or bad < best[0]:
                 best = (bad, list(colgap), list(rowgap), self._ch_extra, (G, routes, placed))
-                patience = 2
+                patience = 3
             else:
                 patience -= 1
             if not grow or patience == 0:
@@ -1300,10 +1634,11 @@ class System:
         zspan = self._zone_spans(cells)
         for z, (c0, r0, c1, r1) in zspan.items():
             lh = text_size(self.zones[z]["label"], ZONE_SIZE, HAND)[1]
-            L[c0] += 24
-            R[c1] += 24
-            T[r0] += lh + 28
-            B[r1] += 24
+            zp = 24 * self.spacing
+            L[c0] += zp
+            R[c1] += zp
+            T[r0] += lh + 28 * self.spacing
+            B[r1] += zp
         xs, ys = [], []
         x = 0.0
         for c in range(ncols):
@@ -1416,13 +1751,13 @@ class System:
         # how a line hops over a box that sits between two boxes on one row/column
         for side, sgn in (("top", -1), ("bottom", 1)):
             p1, p2 = P(s, side), P(t, side)
-            for k in (34, 56):
+            for k in (34, 58, 82, 106):
                 yy = (min(s.y, t.y) - k) if sgn < 0 else (max(s.bottom, t.bottom) + k)
                 if abs(p1[0] - p2[0]) > 20:
                     out.append(("u", side, side, [p1, (p1[0], yy), (p2[0], yy), p2]))
         for side, sgn in (("left", -1), ("right", 1)):
             p1, p2 = P(s, side), P(t, side)
-            for k in (34, 56):
+            for k in (34, 58, 82, 106):
                 xx = (min(s.x, t.x) - k) if sgn < 0 else (max(s.right, t.right) + k)
                 if abs(p1[1] - p2[1]) > 20:
                     out.append(("u", side, side, [p1, (xx, p1[1]), (xx, p2[1]), p2]))
@@ -1481,13 +1816,13 @@ class System:
         """2 for overlapping collinear segments, 1 for a proper crossing, else 0."""
         ph, ah = abs(p[1] - q[1]) < 0.5, abs(a[1] - b[1]) < 0.5
         if ph and ah:
-            if abs(p[1] - a[1]) < 6 and min(max(p[0], q[0]), max(a[0], b[0])) - max(min(p[0], q[0]), min(a[0], b[0])) > 2:
-                return 2
-            return 0
+            ov = min(max(p[0], q[0]), max(a[0], b[0])) - max(min(p[0], q[0]), min(a[0], b[0]))
+            gap = abs(p[1] - a[1])
+            return 2 if gap < 6 and ov > 2 else (4 if gap < 16 and ov > 40 else 0)
         if not ph and not ah:
-            if abs(p[0] - a[0]) < 6 and min(max(p[1], q[1]), max(a[1], b[1])) - max(min(p[1], q[1]), min(a[1], b[1])) > 2:
-                return 2
-            return 0
+            ov = min(max(p[1], q[1]), max(a[1], b[1])) - max(min(p[1], q[1]), min(a[1], b[1]))
+            gap = abs(p[0] - a[0])
+            return 2 if gap < 6 and ov > 2 else (4 if gap < 16 and ov > 40 else 0)
         if ph:
             p, q, a, b = a, b, p, q   # make (p, q) vertical, (a, b) horizontal
         x, y = p[0], a[1]
@@ -1513,21 +1848,38 @@ class System:
             for i, (p, q) in enumerate(segs):
                 for j, (a, b) in enumerate(osegs):
                     x = self._seg_x(p, q, a, b)
-                    if x == 2 and i in (0, len(segs) - 1) and j in (0, len(osegs) - 1) and \
-                            (_near(pts[0] if i == 0 else pts[-1], other[0] if j == 0 else other[-1])):
-                        x = 3   # two ends on the same port: _spread_ports separates them
-                    cost += {1: 80, 2: 400, 3: 30}.get(x, 0)
+                    if x == 2:   # two ends on the same port: _spread_ports separates them
+                        mine = ([pts[0]] if i == 0 else []) + ([pts[-1]] if i == len(segs) - 1 else [])
+                        theirs = ([other[0]] if j == 0 else []) + ([other[-1]] if j == len(osegs) - 1 else [])
+                        if any(_near(m, t) for m in mine for t in theirs):
+                            x = 3
+                    # 1 crossing · 2 shared run (reads as one path: never) · 3 same port · 4 alongside
+                    cost += {1: 150, 2: 3000, 3: 30, 4: 150}.get(x, 0)
+        for z, zb in G["zones"].items():   # through a zone neither end belongs to: go round it
+            if z in (sid, tid):
+                continue
+            inside = {k for k, n in self.nodes.items() if z in self._zone_chain(n["zone"] or "")}
+            if sid in inside or tid in inside:
+                continue
+            inner = Box(zb.x + 6, zb.y + 6, zb.w - 12, zb.h - 12, None)
+            if any(self._seg_cross_box(p, q, inner, pad=0) for p, q in segs):
+                cost += 300
         length = sum(abs(q[0] - p[0]) + abs(q[1] - p[1]) for p, q in segs)
         return cost + length / 8 + 30 * (len(pts) - 2) + (250 if kind.startswith("ch") else 0)
 
     def _route_all(self, G, cells, notes: bool = True) -> list:
-        boxes = G["boxes"]
+        boxes = {**G["zones"], **G["boxes"]}   # an edge may end on a zone
         routes, done, chn = [], [], {}
         order = sorted(range(len(self.edges)), key=lambda i: (self.edges[i]["via"] is not None, i))
         res = [None] * len(self.edges)
+        hidden = getattr(self, "_hidden", set())
+        loops = []
         for i in order:
             e = self.edges[i]
-            if e["src"] not in boxes or e["dst"] not in boxes or e["src"] == e["dst"]:
+            if e["src"] not in boxes or e["dst"] not in boxes or i in hidden:
+                continue
+            if e["src"] == e["dst"]:
+                loops.append(i)
                 continue
             s, t = boxes[e["src"]], boxes[e["dst"]]
             k = chn.get(e["via"], 0) if e["via"] else max(chn.values(), default=0)
@@ -1536,9 +1888,52 @@ class System:
             if best[0].startswith("ch"):
                 chn[best[0][3:]] = chn.get(best[0][3:], 0) + 1
             res[i] = {"kind": best[0], "ss": best[1], "ts": best[2], "pts": best[3]}
+            res[i]["_cands"], res[i]["_k"] = cands, k
             done.append(best[3])
+        # rip up and re-route: an edge routed early never saw the ones after it, so give
+        # each edge that crosses or rides along another a second choice against all others
+        for _ in range(2):
+            changed = False
+            for i in order:
+                r = res[i]
+                if not r or r["kind"] == "loop":
+                    continue
+                e = self.edges[i]
+                others = [res[j]["pts"] for j in order if j != i and res[j] and "_cands" in res[j]]
+                now = self._route_cost(r["kind"], r["pts"], e["src"], e["dst"], G, others, notes)
+                if now < 100:
+                    continue
+                c = min(r["_cands"], key=lambda c: self._route_cost(c[0], c[3], e["src"], e["dst"], G, others, notes))
+                if self._route_cost(c[0], c[3], e["src"], e["dst"], G, others, notes) < now - 1:
+                    res[i] = {"kind": c[0], "ss": c[1], "ts": c[2], "pts": c[3], "_cands": r["_cands"], "_k": r["_k"]}
+                    changed = True
+            if not changed:
+                break
+        for r in res:
+            if r:
+                r.pop("_cands", None)
+                r.pop("_k", None)
         self._spread_ports(res, boxes)
+        for i in loops:   # self-transitions: a small loop on the quietest side
+            k = self.edges[i]["src"]
+            used = [r[s_] for j, r in enumerate(res) if r for s_, end in (("ss", "src"), ("ts", "dst"))
+                    if self.edges[j][end] == k]
+            side = min(("top", "right", "bottom", "left"), key=lambda sd: (used.count(sd), sd != "top"))
+            b = boxes[k]
+            res[i] = {"kind": "loop", "ss": side, "ts": side, "pts": self._loop_pts(b, side)}
         return res
+
+    @staticmethod
+    def _loop_pts(b: Box, side: str, out: float = 36, half: float = 22):
+        if side == "top":
+            return [(b.cx - half, b.y), (b.cx - half, b.y - out), (b.cx + half, b.y - out), (b.cx + half, b.y)]
+        if side == "bottom":
+            return [(b.cx + half, b.bottom), (b.cx + half, b.bottom + out), (b.cx - half, b.bottom + out),
+                    (b.cx - half, b.bottom)]
+        if side == "right":
+            return [(b.right, b.cy - half), (b.right + out, b.cy - half), (b.right + out, b.cy + half),
+                    (b.right, b.cy + half)]
+        return [(b.x, b.cy + half), (b.x - out, b.cy + half), (b.x - out, b.cy - half), (b.x, b.cy - half)]
 
     def _spread_ports(self, res, boxes):
         """Several arrows on one side of a box: give each its own port, ordered so
@@ -1570,7 +1965,7 @@ class System:
                 keys.append(((d, depth if d < 0 else (-depth if d > 0 else 0)), i, end))
             keys.sort()
             n = len(keys)
-            step = min(28.0, (span - 24) / max(n - 1, 1))
+            step = min(30.0, (span - 28) / max(n - 1, 1))
             for j, (_, i, end) in enumerate(keys):
                 off = (j - (n - 1) / 2) * step
                 pts = list(res[i]["pts"])
@@ -1609,13 +2004,24 @@ class System:
                 e = self.edges[i]
                 used.setdefault(e["src"], set()).add(r["ss"])
                 used.setdefault(e["dst"], set()).add(r["ts"])
+        segs = [(p, q) for r in routes if r for p, q in zip(r["pts"], r["pts"][1:])]
         changed = False
         for a in anns:
             if a["side"] != "auto":
                 continue
             u = used.get(a["target"], set())
+            b = G["boxes"].get(a["target"])
             order = ("below", "above", "right", "left")
-            side = next((s for s in order if {"below": "bottom", "above": "top"}.get(s, s) not in u), "below")
+
+            def crossed(side):   # would an arrow (routed ignoring notes) run through it there?
+                if b is None:
+                    return False
+                w, h = a["w"], a["h"]
+                box = {"below": Box(b.x, b.bottom + 12, w, h, None), "above": Box(b.x, b.y - 10 - h, w, h, None),
+                       "right": Box(b.right + 18, b.y, w, h, None), "left": Box(b.x - 18 - w, b.y, w, h, None)}[side]
+                return any(self._seg_cross_box(p, q, box, pad=4) for p, q in segs)
+            free = [s_ for s_ in order if {"below": "bottom", "above": "top"}.get(s_, s_) not in u]
+            side = next((s_ for s_ in free if not crossed(s_)), free[0] if free else "below")
             if side != a["_side"]:
                 a["_side"] = side
                 changed = True
@@ -1637,22 +2043,53 @@ class System:
             pts = r["pts"]
             segs = list(zip(pts, pts[1:]))
             others = [s for j, rr in enumerate(routes) if rr and j != i for s in zip(rr["pts"], rr["pts"][1:])]
+            if r["kind"] == "loop":   # label just outside the loop, never on it
+                (ax, ay), (bx, by) = pts[1], pts[2]
+                bw, bh = lab["bw"], lab["bh"]
+                side = r["ss"]
+                box = {"top": Box((ax + bx) / 2 - bw / 2, ay - 8 - bh, bw, bh, None),
+                       "bottom": Box((ax + bx) / 2 - bw / 2, ay + 8, bw, bh, None),
+                       "right": Box(ax + 10, (ay + by) / 2 - bh / 2, bw, bh, None),
+                       "left": Box(ax - 10 - bw, (ay + by) / 2 - bh / 2, bw, bh, None)}[side]
+                bad = any(_overlap(box, b, 4) for b in obst) or any(_overlap(box, t, 6) for t in taken)
+                taken.append(box)
+                placed.append({"box": box, "seg": 1, "anchor": None, "hor": side in ("top", "bottom"),
+                               "fit": 0, "bad": bad, "loop": side})
+                continue
             best = None
             for k, (p, q) in enumerate(segs):
                 hor = abs(p[1] - q[1]) < 0.5
                 ln = abs(q[0] - p[0]) + abs(q[1] - p[1])
-                for spot in self._label_spots(p, q, hor, lab, r["kind"].startswith("ch")):
-                    box, anchor = spot
-                    fit = ln - (lab["bw"] + (64 if lab["free"] else 48) if hor else lab["bh"] + 36)
-                    bad = sum(1 for b in obst if _overlap(box, b, 4))
-                    bad += sum(1 for t in taken if _overlap(box, t, 6))
-                    bad += sum(1 for a, b in others + borders if self._seg_cross_box(a, b, box, pad=2))
-                    score = bad * 1000 + (0 if fit >= 0 else 300 - fit) - ln / 50 + (0 if hor else 20)
+                dashed = self.edges[i]["async"]
+                spots = [] if dashed and not lab["free"] else \
+                    [(sp, False) for sp in self._label_spots(p, q, hor, lab, r["kind"].startswith("ch"))]
+                if not lab["free"]:   # a bound label that can't sit on its line (or whose line is
+                    # dashed — Excalidraw's export doesn't mask dashed lines) goes beside it
+                    spots += [(sp, True) for sp in self._label_spots(p, q, hor, {**lab, "free": True}, False)]
+                head = pts[-1]
+                headbox = Box(head[0] - 16, head[1] - 16, 32, 32, None)
+                for (box, anchor), beside in spots:
+                    pen = anchor if isinstance(anchor, (int, float)) else 0
+                    anchor = None if isinstance(anchor, (int, float)) else anchor
+                    sp = self.spacing
+                    fit = ln - (lab["bw"] + (64 if lab["free"] else 48) * sp if hor else lab["bh"] + 36 * sp)
+                    hard = sum(1 for b in obst if _overlap(box, b, 4)) + sum(1 for t in taken if _overlap(box, t, 6)) \
+                        + (1 if _overlap(box, headbox, 2) else 0)   # never over its own arrowhead
+                    bad = 3 * hard   # on a box or another label: worst
+                    own = [sg for j, sg in enumerate(segs) if j != k]   # its own other legs count too
+                    bad += sum(1 for a, b in others + borders + own if self._seg_cross_box(a, b, box, pad=5))
+                    if beside:
+                        fit = ln - (lab["bw"] + 40 if hor else lab["bh"] + 30)
+                    score = bad * 1000 + (0 if fit >= 0 else 300 - fit) - ln / 50 + (0 if hor else 20) + \
+                        (0 if beside and dashed else 250 if beside else 0) + pen
                     if best is None or score < best[0]:
-                        best = (score, k, box, anchor, hor, fit)
-            score, k, box, anchor, hor, fit = best
+                        best = (score, k, box, anchor, hor, fit, beside, bad, hard)
+            score, k, box, anchor, hor, fit, beside, nbad, nhard = best
             taken.append(box)
-            placed.append({"box": box, "seg": k, "anchor": anchor, "hor": hor, "fit": fit, "bad": score >= 1000})
+            # left of a vertical line: right-align so label and detail both hug the line
+            align = "right" if not hor and box.right <= pts[k][0] else "left"
+            placed.append({"box": box, "seg": k, "anchor": anchor, "hor": hor, "fit": fit, "bad": nbad > 0,
+                           "hard": nhard > 0, "beside": beside, "align": align})
         return placed
 
     @staticmethod
@@ -1667,27 +2104,49 @@ class System:
                 out.append((Box(cx - max(w, lab["dw"]) / 2, cy - lab["h"] / 2, max(w, lab["dw"]),
                                  lab["h"] + (lab["dh"] + 6 if lab["detail"] else 0), None), (cx, cy)))
             return out
+        # near the tail first, then centered, then near the head with room for the
+        # arrowhead — in the direction the arrow runs (a leftward arrow ends on the left)
         if hor:
             x0, x1 = min(p[0], q[0]), max(p[0], q[0])
-            for x in (x0 + 26, (x0 + x1) / 2 - bw / 2, x1 - 36 - bw):
-                out.append((Box(x, p[1] - 8 - bh, bw, bh, None), None))
-                out.append((Box(x, p[1] + 10, bw, bh, None), None))
+            tail, head = (x0 + 26, x1 - 44 - bw) if q[0] >= p[0] else (x1 - 26 - bw, x0 + 44)
+            for x, pen in ((tail, 0), ((x0 + x1) / 2 - bw / 2, 4), (head, 12)):
+                out.append((Box(x, p[1] - 8 - bh, bw, bh, None), pen))
+                out.append((Box(x, p[1] + 10, bw, bh, None), pen + 2))
         else:
             y0, y1 = min(p[1], q[1]), max(p[1], q[1])
-            for y in ((y0 + y1) / 2 - bh / 2, y0 + 16, y1 - 16 - bh):
-                out.append((Box(p[0] + 14, y, bw, bh, None), None))
-                out.append((Box(p[0] - 14 - bw, y, bw, bh, None), None))
+            tail, head = (y0 + 16, y1 - 40 - bh) if q[1] >= p[1] else (y1 - 16 - bh, y0 + 40)
+            for y, pen in (((y0 + y1) / 2 - bh / 2, 0), (tail, 2), (head, 12)):
+                out.append((Box(p[0] + 14, y, bw, bh, None), pen))
+                out.append((Box(p[0] - 14 - bw, y, bw, bh, None), pen + 1))
         return out
 
     def _collisions(self, G, routes, placed, labels, cells, ncols, nrows) -> dict:
-        """Which gaps to widen so every label fits its segment and touches nothing."""
+        """Which gaps to widen so every label fits its segment and touches nothing,
+        and no two arrows run a few px apart (they read as one line)."""
         grow = {}
 
         def gap_at(v, bands):
             for i in range(len(bands) - 1):
                 if bands[i][1] - 1 <= v <= bands[i + 1][0] + 1:
                     return i
+            for i, (a0, a1) in enumerate(bands):   # inside a band: the nearer neighbouring gap
+                if a0 <= v <= a1 and len(bands) > 1:
+                    g = i - 1 if v - a0 < a1 - v else i
+                    return min(max(g, 0), len(bands) - 2)
             return None
+        segs = [(i, p, q) for i, r in enumerate(routes) if r for p, q in zip(r["pts"], r["pts"][1:])]
+        for a in range(len(segs)):
+            ia, p, q = segs[a]
+            for ib, s0, s1 in segs[a + 1:]:
+                if ia != ib and self._seg_x(p, q, s0, s1) == 4:
+                    if abs(p[0] - q[0]) < 0.5:   # vertical pair: open the column gap they share
+                        g = gap_at(p[0], G["cband"])
+                        key = ("c", g) if g is not None else None
+                    else:
+                        g = gap_at(p[1], G["rband"])
+                        key = ("r", g) if g is not None else None
+                    if key:
+                        grow[key] = max(grow.get(key, 0), 30)
         for i, pl in enumerate(placed):
             if not pl or (pl["fit"] >= 0 and not pl["bad"]):
                 continue
@@ -1695,10 +2154,30 @@ class System:
             p, q = r["pts"][pl["seg"]], r["pts"][pl["seg"] + 1]
             hor = pl["hor"]
             need = 40 if pl["fit"] >= 0 else min(400, -pl["fit"] + 10)
+            if pl.get("loop"):
+                g = gap_at(pl["box"].cy, G["rband"]) if hor else gap_at(pl["box"].cx, G["cband"])
+                if g is not None:
+                    key = ("r", g) if hor else ("c", g)
+                    grow[key] = max(grow.get(key, 0), 40)
+                continue
             if r["kind"] in ("ch-bottom", "ch-top") and hor or r["kind"] in ("ch-left", "ch-right") and not hor:
                 grow[("ch", 0)] = max(grow.get(("ch", 0), 0), 24)
                 continue
-            # more room along the segment lets the label slide clear of what it touches
+            if pl.get("hard") and pl["fit"] >= 0:   # fits, yet sits on a box/label: open both ways
+                for axis, v, bands in (("c", pl["box"].cx, G["cband"]), ("r", pl["box"].cy, G["rband"])):
+                    g = gap_at(v, bands)
+                    if g is not None:
+                        grow[(axis, g)] = max(grow.get((axis, g), 0), max(need, 40))
+                continue
+            # more room along the segment lets the label slide clear of what it touches;
+            # a label squeezed onto a short jog asks for room on the route's longest run
+            if pl["fit"] < 0 and not r["kind"].startswith("ch"):
+                lab = labels[i]
+                runs = [(abs(b_[0] - a_[0]) + abs(b_[1] - a_[1]), a_, b_) for a_, b_ in zip(r["pts"], r["pts"][1:])]
+                hr = [t for t in runs if abs(t[1][1] - t[2][1]) < 0.5]
+                ln, p, q = max(hr or runs)
+                hor = abs(p[1] - q[1]) < 0.5
+                need = max(40, (lab["bw"] + 64 if hor else lab["bh"] + 36) - ln + 10)
             if hor:
                 g = gap_at((p[0] + q[0]) / 2, G["cband"])
                 if g is None:
@@ -1712,6 +2191,15 @@ class System:
             if key:
                 grow[key] = max(grow.get(key, 0), need)
         return grow
+
+    def _parallel_runs(self, routes) -> int:
+        segs = [(i, p, q) for i, r in enumerate(routes) if r for p, q in zip(r["pts"], r["pts"][1:])]
+        n = 0
+        for a in range(len(segs)):
+            for ib, s0, s1 in segs[a + 1:]:
+                if segs[a][0] != ib and self._seg_x(segs[a][1], segs[a][2], s0, s1) == 4:
+                    n += 1
+        return n
 
     def _place_outcomes(self, G, routes, placed) -> list:
         out = []
@@ -1790,7 +2278,7 @@ class System:
         lifted = []
         for zid in sorted(G["zones"], key=lambda z: len(self._zone_chain(z))):
             lifted += self._draw_zone(d, zid, sh(G["zones"][zid]), 0, 0, segs)
-        bindto = {}
+        bindto = dict(self._zone_el)
         for k, b in G["boxes"].items():
             bindto[k] = self._draw_item(d, k, sh(b), G["sizes"][k])
         for a in G["abox"]:
@@ -1817,7 +2305,12 @@ class System:
         shape = m["shape"]
         start = len(d.elements)
         color = TONES.get(n["tone"], INK)
-        if shape == "state":
+        if shape == "initial":
+            bind = d.ellipse(b.x, b.y, b.w, b.h, color=INK, backgroundColor=INK)
+        elif shape == "final":
+            bind = d.ellipse(b.x, b.y, b.w, b.h, color=color)
+            d.ellipse(b.x + 7, b.y + 7, b.w - 14, b.h - 14, color=color, backgroundColor=color)
+        elif shape == "state":
             bind = d.rect(b.x, b.y, b.w, b.h, color="transparent", width=1, rounded=False,
                           customData={"hitbox": True})
             d.text(b.cx, b.y + 6, n["label"], size=STATE_SIZE, align="center", color=TONES.get(n["tone"], INK))
@@ -1898,7 +2391,7 @@ class System:
         if len(pts) < 2:
             return
         pts = self._trim(pts, GAP, GAP)
-        bound = lab is not None and not lab["free"]
+        bound = lab is not None and not lab["free"] and r["kind"] != "loop" and not (pl or {}).get("beside")
         if bound and pl:
             pts = self._center_label_on(pts, pl["anchor"] or (pl["box"].cx, pl["box"].cy))
         arr = d.arrow(*pts, color=color, dashed=e["async"], curved=False)
@@ -1933,10 +2426,12 @@ class System:
                 parts.append(dt)
         else:
             b = pl["box"]
-            parts.append(d.text(b.x, b.y, lab["text"], size=EDGE_SIZE, tone=e["tone"]))
+            right = pl.get("align") == "right"
+            parts.append(d.text(b.right if right else b.x, b.y, lab["text"], size=EDGE_SIZE, tone=e["tone"],
+                                align="right" if right else "left"))
             if lab["detail"]:
-                parts.append(d.text(b.x, b.y + lab["h"] + 4, lab["detail"], size=DETAIL_SIZE, font=MONO,
-                                    color=MUTED))
+                parts.append(d.text(b.right if right else b.x, b.y + lab["h"] + 4, lab["detail"], size=DETAIL_SIZE,
+                                    font=MONO, color=MUTED, align="right" if right else "left"))
         group([arr] + parts)
 
     def _make_elbow(self, arr, pts, e, bindto):
@@ -1953,9 +2448,17 @@ class System:
     # ---------------------------------------------------------------- render ----
     def render(self, doc: Doc | None = None, x: float = 0, y: float = 0, frame: bool = True):
         """Draw the diagram. Without doc → a new Doc (returned). With doc → drawn
-        into it with the top-left at (x, y); returns the Box of the whole thing."""
+        into it with the top-left at (x, y); returns the Box of the whole thing.
+        Prints check() first, one "check: …" line each ("check: clean" if none)."""
+        for line in self.check() or ["clean"]:
+            print(f"check: {line}")
+        with self._view():
+            return self._render_view(doc, x, y, frame)
+
+    def _render_view(self, doc, x, y, frame):
         own = doc is None
         d = doc or Doc()
+        self._zone_el = {}
         L = self.layout()
         if L.get("engine") in ("grid", "tiers"):
             total = self._render_grid(d, L, x, y, frame)
@@ -1981,7 +2484,7 @@ class System:
         lifted = []
         for zid in sorted(L["zones"], key=lambda z: len(self._zone_chain(z))):
             lifted += self._draw_zone(d, zid, L["zones"][zid], ox, oy, segs)
-        bindto = {}
+        bindto = dict(self._zone_el)
         for nid, b in L["nodes"].items():
             m = L["sizes"][nid]
             bb = Box(b.x + ox, b.y + oy, b.w, b.h, None)
@@ -2000,7 +2503,10 @@ class System:
         color = TONES.get(z["tone"], MUTED)
         start = len(d.elements)
         x, y = b.x + ox, b.y + oy
-        d.rect(x, y, b.w, b.h, color=color, width=1, dashed=True)
+        rect = d.rect(x, y, b.w, b.h, color=color, width=1, dashed=True)
+        if not hasattr(self, "_zone_el"):
+            self._zone_el = {}
+        self._zone_el[zid] = rect   # edges may end on a zone: they bind to its outline
         lw, lh = text_size(z["label"], ZONE_SIZE, HAND)
         # slide the label along the top band until no edge crosses it; if every
         # spot is crossed, keep it top-left on a white mask (the edge dips under it)
@@ -2034,6 +2540,8 @@ class System:
             top, bottom, left, right = b.y, b.bottom, b.x, b.right - SLOTS
         else:
             bind = d.rect(b.x, b.y, b.w, b.h, color=color)
+            if n["kind"] == "final":   # terminal state: double border
+                d.rect(b.x + 6, b.y + 6, b.w - 12, b.h - 12, color=color, width=1)
             top, bottom, left, right = b.y, b.bottom, b.x, b.right
         badge = m.get("badge")
         if m.get("flow"):   # composed-flow box: logo on top, centered label, status pill
@@ -2173,6 +2681,15 @@ class System:
     def _draw_edge(self, d, e, ed, lab, bindto, ox, oy):
         color = TONES.get(e["tone"], INK)
         pts = [(p[0] + ox, p[1] + oy) for p in ed["points"]]
+        if ed.get("loop"):   # self-transition: loop over the box, label above it
+            arr = d.arrow(*pts, color=color, dashed=e["async"], curved=False)
+            bind_arrow(arr, bindto.get(e["src"]), bindto.get(e["dst"]))
+            parts = []
+            if lab:
+                parts.append(d.text((pts[1][0] + pts[2][0]) / 2, pts[1][1] - 8 - lab["h"], lab["text"],
+                                    size=EDGE_SIZE, align="center", color=color))
+            group([arr] + parts)
+            return
         pts = self._simplify(pts)
         if len(pts) < 2:
             return
@@ -2213,6 +2730,13 @@ class System:
                     fontSize=EDGE_SIZE, fontFamily=HAND, textAlign="center", verticalAlign="middle",
                     containerId=arr["id"], autoResize=True, lineHeight=1.25, strokeWidth=1)
         arr["boundElements"] = (arr.get("boundElements") or []) + [{"type": "text", "id": t["id"]}]
+        if e["async"]:   # Excalidraw's export doesn't mask dashed lines under a label: a white patch does
+            m = d.rect(ax - tw / 2, ay - th / 2 - 2, tw, th + 4, color="transparent", fill="#ffffff", width=1,
+                       rounded=False, customData={"mask": True})
+            d.elements.remove(m)
+            d.elements.insert(d.elements.index(t), m)
+            t["customData"] = {"masked": True}
+            group([arr, m, t])
         if lab["detail"]:
             dx, dy = ax - lab["dw"] / 2, ay + lab["h"] / 2 + 6
             k = len(pts) // 2 - 1

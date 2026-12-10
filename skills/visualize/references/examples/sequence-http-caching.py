@@ -4,14 +4,14 @@ Two participants, one question ("what does the client send the second time,
 and what can come back?"), outcomes as two rows with their conditions on the
 right, and a short Notes column outside the frame.
 
-    python3 sequence-http-caching.py [out.excalidraw]
+    python3 sequence-http-caching.py [out.excalidraw]   # default: diagrams/sequence-http-caching.excalidraw
 """
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 from excal import *
 
 d = Doc()
-s = Sequence(d, 0, 0, "Conditional GET (ETag)", ["Client", "API"], gap=560)
+s = Sequence(d, 0, 0, "Conditional GET (ETag)", ["Client", "API"])
 
 s.msg("Client", "API", "GET /products/42")
 s.msg("API", "Client", "200 OK + body", sub='ETag: "v7" · Cache-Control: max-age=60')
@@ -27,4 +27,4 @@ d.text(f.right + 80, f.y + 140, "Notes", size=24)
 d.text(f.right + 80, f.y + 200, "304 saves bandwidth,\nnot a round trip", size=18)
 d.text(f.right + 80, f.y + 280, "within max-age the client\ndoesn't ask at all", size=18)
 
-d.save(sys.argv[1] if len(sys.argv) > 1 else "sequence-http-caching.excalidraw")
+d.save(out("sequence-http-caching"))

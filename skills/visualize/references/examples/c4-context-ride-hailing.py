@@ -3,7 +3,7 @@
 The system is ONE box; around it only people and external systems. Every edge
 says intent + protocol ("streams GPS [WebSocket]"), nothing about internals.
 Context views have no order, so numbered=False. External systems are blue;
-only the people get a figure (icon=None elsewhere keeps C4 text-first).
+only the people get a figure (kinds system / external have no icon).
 
     python3 ../../scripts/viz.py c4-context-ride-hailing.py   # build + lint + PNG (in cwd)
 """
@@ -18,12 +18,10 @@ s = System("Ride-hailing — system context (C4 L1, conceptual)", direction="rig
 
 s.node("rider", "Rider", kind="person", icon="pose:Wave", tech="[Person] rider app")
 s.node("driver", "Driver", kind="person", icon="pose:Standing Right", tech="[Person] driver app")
-s.node("platform", "Ride-hailing platform", kind="system", icon=None,
-       tech="[Software system] match · price · trips")
-s.node("maps", "Maps API", kind="external", icon=None, tech="[External system]", tone="blue")
-s.node("pay", "Payment provider", kind="external", icon=None, tech="[External system]", tone="blue")
-s.node("notify", "SMS / Push", kind="push", icon=None, tech="[External system] APNs · FCM",
-       tone="blue")   # icon=None: "FCM" in tech would pull in a brand logo
+s.node("platform", "Ride-hailing platform", kind="system", tech="[Software system] match · price · trips")
+s.node("maps", "Maps API", kind="external", tech="[External system]", tone="blue")
+s.node("pay", "Payment provider", kind="external", tech="[External system]", tone="blue")
+s.node("notify", "SMS / Push", kind="external", tech="[External system] APNs · FCM", tone="blue")
 
 s.edge("rider", "platform", "books rides, pays, rates\n[HTTPS · JSON]")
 s.edge("driver", "platform", "goes online, streams GPS\n[WebSocket]")

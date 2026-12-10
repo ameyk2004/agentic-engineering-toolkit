@@ -44,9 +44,14 @@ next to the short Python script that produced it.
 
 ## Install
 
-Install the `engineering` plugin (see the repo README). The first time a board is
-rendered, the skill runs `scripts/setup.sh` once to build the offline Excalidraw
-renderer + ELK (needs node + python3).
+This skill lives in `skills/visualize/` of the agentic-engineering-toolkit.
+Copy (or symlink) that folder into your Claude Code skills directory:
+
+```bash
+git clone https://github.com/ameyk2004/agentic-engineering-toolkit.git
+cp -r agentic-engineering-toolkit/skills/visualize ~/.claude/skills/visualize
+bash ~/.claude/skills/visualize/scripts/setup.sh   # one-time: offline Excalidraw renderer + ELK (needs node + python3)
+```
 
 Install the **Excalidraw** extension in VS Code (`pomdtr.excalidraw-editor`)
 to open `.excalidraw` files in the editor, or drag them onto excalidraw.com.
@@ -54,11 +59,11 @@ to open `.excalidraw` files in the editor, or drag them onto excalidraw.com.
 ## Use
 
 ```
-/engineering:visualize how does checkout work in this repo
-/engineering:visualize HLD of this repo
-/engineering:visualize LLD of the refund flow
-/engineering:visualize design a URL shortener
-/engineering:visualize attack scene: what if someone replays a webhook
+/visualize how does checkout work in this repo
+/visualize HLD of this repo
+/visualize LLD of the refund flow
+/visualize design a URL shortener
+/visualize attack scene: what if someone replays a webhook
 ```
 
 Boards go to `diagrams/` in your repo, and their build scripts go to

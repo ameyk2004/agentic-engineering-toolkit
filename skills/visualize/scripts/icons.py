@@ -152,8 +152,10 @@ KIND: dict[str, str] = {
     "registry": "aws:ECR",
     # messaging
     "email": "it:Email",
-    "push": "it:Message",
-    "notification": "it:Message",
+    "push": "glyph:Bell",
+    "notification": "glyph:Bell",
+    "sms": "glyph:Chat",
+    "text": "glyph:Chat",
     # ml
     "ml": "it:Model",
     "model": "it:Model",
@@ -479,11 +481,11 @@ def _parse(ref: str):
         raise KeyError(f"bad icon ref {ref!r}: use 'alias:Item Name', 'logo:slug' or a KIND name")
     alias, name = (s.strip() for s in r.split(":", 1))
     alias = alias.lower()
-    if alias == "glyph":
+    if alias == "glyph":   # drawn on the fly, then placed exactly like a library item
         g = _GLYPH_NAMES.get(name.lower())
         if g is None:
             raise KeyError(f"no glyph {name!r}; have {', '.join(GLYPHS)}")
-        return ("glyph", g)
+        return ("lib", "glyph", g, _glyph_elements(g), keep_label)
     if alias == "logo":
         slug = name.lower()
         if slug not in _logos():
@@ -730,8 +732,6 @@ def draw(doc: Doc, ref: str, x: float, y: float, size: float = 48, color: str | 
     r = _parse(ref)
     if r[0] == "logo":
         return _draw_logo(doc, r[1], x, y, size, color)
-    if r[0] == "glyph":
-        return _draw_glyph(doc, r[1], x, y, size, color)
     _, alias, name, src, keep_label = r
     src = [e for e in src if _visible(e)]  # invisible padding frames would shrink the icon
     els = src if keep_label else [e for e in src if e.get("type") != "text"]
@@ -820,28 +820,48 @@ def _g_card(d, x, y, s, c):
     d.line((x + .44 * s, y + .64 * s), (x + .82 * s, y + .64 * s), color=c, width=1)
 
 
+def _g_chat(d, x, y, s, c):
+    # speech bubble with a tail and three dots: SMS / chat, distinct from email's envelope
+    d.line((x + .14 * s, y + .2 * s), (x + .86 * s, y + .2 * s), (x + .86 * s, y + .66 * s),
+           (x + .42 * s, y + .66 * s), (x + .24 * s, y + .84 * s), (x + .26 * s, y + .66 * s),
+           (x + .14 * s, y + .66 * s), (x + .14 * s, y + .2 * s), color=c, width=2)
+    for cx in (.34, .5, .66):
+        d.ellipse(x + (cx - .045) * s, y + .385 * s, .09 * s, .09 * s, color=c, width=1, backgroundColor=c)
+
+
+def _g_bell(d, x, y, s, c):
+    # notification bell: curved dome, flared rim, clapper and knob
+    d.line((x + .2 * s, y + .72 * s), (x + .29 * s, y + .6 * s), (x + .3 * s, y + .38 * s),
+           (x + .38 * s, y + .22 * s), (x + .5 * s, y + .18 * s), (x + .62 * s, y + .22 * s),
+           (x + .7 * s, y + .38 * s), (x + .71 * s, y + .6 * s), (x + .8 * s, y + .72 * s),
+           color=c, width=2, curved=True)
+    d.line((x + .2 * s, y + .72 * s), (x + .8 * s, y + .72 * s), color=c, width=2)
+    d.ellipse(x + .43 * s, y + .74 * s, .14 * s, .12 * s, color=c, width=2)
+    d.ellipse(x + .46 * s, y + .08 * s, .08 * s, .08 * s, color=c, width=2)
+
+
 GLYPHS = {   # name -> (draw, synonyms)
     "Car": (_g_car, "car vehicle ride taxi driver auto cab"),
     "Map pin": (_g_pin, "map pin location place gps geo marker address"),
     "Credit card": (_g_card, "credit card card payment pay billing checkout charge debit"),
+    "Chat": (_g_chat, "chat sms text message speech bubble messaging"),
+    "Bell": (_g_bell, "bell push notification notify alert"),
 }
 _GLYPH_NAMES = {k.lower(): k for k in GLYPHS}
 _GLYPH_NAMES.update({"pin": "Map pin", "location": "Map pin", "card": "Credit card", "payment": "Credit card"})
 _GLYPH_COLOR = {"Map pin": "#e03131"}
 
 
-def _draw_glyph(doc: Doc, name: str, x, y, size, color=None) -> Box:
-    c = excal.TONES.get(color, color) if color else _GLYPH_COLOR.get(name, excal.INK)
-    start = len(doc.elements)
-    GLYPHS[name][0](doc, x, y, size, c)
-    gid = _rid()
-    hit = doc.rect(x, y, size, size, color="transparent", width=1, rounded=False)
-    for e in doc.elements[start:]:
-        e["groupIds"] = [gid]
-        e["customData"] = {"icon": f"glyph:{name}"}
-        e.pop("index", None)
-    hit["customData"] = {"hitbox": True, "icon": f"glyph:{name}"}
-    return Box(x, y, size, size, hit)
+_GLYPH_ELS: dict[str, list[dict]] = {}
+
+
+def _glyph_elements(name: str) -> list[dict]:
+    """The glyph's strokes at 100 px, as plain elements (cached)."""
+    if name not in _GLYPH_ELS:
+        tmp = Doc()
+        GLYPHS[name][0](tmp, 0, 0, 100, _GLYPH_COLOR.get(name, excal.INK))
+        _GLYPH_ELS[name] = tmp.elements
+    return _GLYPH_ELS[name]
 
 
 # -------------------------------------------------------------- contact sheet ----

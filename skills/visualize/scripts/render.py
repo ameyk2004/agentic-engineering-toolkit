@@ -3,7 +3,7 @@ it to PNG so Claude can look at what it drew.
 
     python3 render.py a.excalidraw [b.excalidraw ...]   # lint + PNG next to each (one browser)
     python3 render.py a.excalidraw --no-png             # lint only (no browser)
-    python3 render.py a.excalidraw --crop 800,200,900,500   # zoom: PNG of that scene region
+    python3 render.py a.excalidraw --crop 800,200,900,500   # zoom on a scene region → temp-dir PNG
     python3 render.py a.excalidraw --embed              # PNG carries the scene (re-open/edit in Excalidraw)
     python3 render.py a.excalidraw -o out.png --scale 2 # fixed scale (default: auto, long edge ~1600 px)
 
@@ -22,6 +22,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -135,6 +136,69 @@ def _pts(e):
 def _pts_box(e):
     ps = _pts(e)
     return (min(p[0] for p in ps), min(p[1] for p in ps), max(p[0] for p in ps), max(p[1] for p in ps))
+
+
+def _cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _seg_x(p1, p2, p3, p4):
+    """Proper intersection point of segments p1p2 and p3p4 (None if parallel / not crossing)."""
+    d = (p2[0] - p1[0]) * (p4[1] - p3[1]) - (p2[1] - p1[1]) * (p4[0] - p3[0])
+    if abs(d) < 1e-9:
+        return None
+    t = ((p3[0] - p1[0]) * (p4[1] - p3[1]) - (p3[1] - p1[1]) * (p4[0] - p3[0])) / d
+    u = ((p3[0] - p1[0]) * (p2[1] - p1[1]) - (p3[1] - p1[1]) * (p2[0] - p1[0])) / d
+    if 1e-6 < t < 1 - 1e-6 and 1e-6 < u < 1 - 1e-6:
+        return (p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1]))
+    return None
+
+
+def _shared_run(p, q, r, s):
+    """(length, midpoint) of the stretch two segments run on top of each other
+    (collinear within 1px); (0, None) if they don't."""
+    L = math.hypot(q[0] - p[0], q[1] - p[1])
+    if L < 1 or math.hypot(s[0] - r[0], s[1] - r[1]) < 1:
+        return 0.0, None
+    if abs(_cross(p, q, r)) / L > 1 or abs(_cross(p, q, s)) / L > 1:
+        return 0.0, None
+    ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+    a, b = sorted(((r[0] - p[0]) * ux + (r[1] - p[1]) * uy, (s[0] - p[0]) * ux + (s[1] - p[1]) * uy))
+    lo, hi = max(0.0, a), min(L, b)
+    if hi <= lo:
+        return 0.0, None
+    m = (lo + hi) / 2
+    return hi - lo, (p[0] + ux * m, p[1] + uy * m)
+
+
+def _pt_seg_dist(pt, p, q) -> float:
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((pt[0] - p[0]) * dx + (pt[1] - p[1]) * dy) / L2))
+    return math.hypot(pt[0] - p[0] - t * dx, pt[1] - p[1] - t * dy)
+
+
+def _box_seg_dist(b, p, q) -> float:
+    if _seg_in_box(p, q, b) > 0 or (b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]):
+        return 0.0
+    corners = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
+    edges = list(zip(corners, corners[1:] + corners[:1]))
+    return min([_pt_seg_dist(c, p, q) for c in corners] + [_pt_seg_dist(e, c0, c1) for e in (p, q) for c0, c1 in edges])
+
+
+def _head(pts, at_end=True, length=18.0):
+    """The stretch of polyline an arrowhead covers (tip back ~length px)."""
+    seq = pts[::-1] if at_end else pts
+    out, left = [seq[0]], length
+    for a, b in zip(seq, seq[1:]):
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d >= left:
+            t = left / d if d else 0
+            out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+            break
+        out.append(b)
+        left -= d
+    return out
 
 
 def _outline(e):
@@ -293,6 +357,29 @@ def lint(data: dict) -> list[str]:
                 p = _pts(a)
                 warn("floating arrow (no bindings)", f"{_at(p[0])}→{_at(p[-1])}")
 
+    # ---- near-parallel arrows: a few px apart they read as one line, or as an
+    # arrow that points at the wrong box -------------------------------------------
+    segs = [(a["id"], p0, p1) for a in arrows for p0, p1 in zip(_pts(a), _pts(a)[1:])]
+    close = set()
+    for i, (ia, p, q) in enumerate(segs):
+        ph, pv = abs(p[1] - q[1]) < 0.5, abs(p[0] - q[0]) < 0.5
+        if ph == pv:
+            continue
+        for ib, s0, s1 in segs[i + 1:]:
+            if ia == ib or (ia, ib) in close:
+                continue
+            if ph and abs(s0[1] - s1[1]) < 0.5:
+                gap = abs(p[1] - s0[1])
+                ov = min(max(p[0], q[0]), max(s0[0], s1[0])) - max(min(p[0], q[0]), min(s0[0], s1[0]))
+            elif pv and abs(s0[0] - s1[0]) < 0.5:
+                gap = abs(p[0] - s0[0])
+                ov = min(max(p[1], q[1]), max(s0[1], s1[1])) - max(min(p[1], q[1]), min(s0[1], s1[1]))
+            else:
+                continue
+            if 1 < gap < 12 and ov > 40:
+                close.add((ia, ib))
+                warn("arrows run close together", f"{gap:.0f}px apart for {ov:.0f}px near {_at(p)}")
+
     # ---- text vs text -------------------------------------------------------------
     for i, a in enumerate(texts):
         for b in texts[i + 1:]:
@@ -303,21 +390,125 @@ def lint(data: dict) -> list[str]:
     # hit box: the line box, 1px in from the advance edges; a stroke merely running along
     # its top/bottom edge only touches ascenders/descenders and is not reported
     hit = {k: (b[0] + 1, b[1], b[2] - 1, b[3]) for k, b in ink.items()}
-    masks = [_box(e) for e in els if cd(e).get("mask")]
+    z = {e.get("id"): i for i, e in enumerate(raw)}           # z-order: later = on top
+    masks = [(_box(e), z[e.get("id")]) for e in els if cd(e).get("mask")]
     lbox = {ar["id"]: _pts_box(ar) for ar in linear}
     for t in texts:
         tb = hit[t["id"]]
-        if cd(t).get("masked") and any(_inside(tb, m, tol=2) for m in masks):
-            continue  # a white mask under the label hides whatever passes behind it
+        # a white mask hides whatever is drawn BELOW it (not what is drawn on top)
+        cover = max([zi for m, zi in masks if _inside(tb, m, tol=2)], default=-1) if cd(t).get("masked") else -1
         for ar in linear:
-            if t.get("containerId") == ar.get("id") or (ar["type"] == "line" and groups(ar) & groups(t)):
+            own = t.get("containerId") == ar.get("id")
+            if (ar["type"] == "line" and groups(ar) & groups(t)) or z[ar["id"]] < cover:
                 continue
             if not _overlap(tb, lbox[ar["id"]], pad=-1):
                 continue
             pts = _pts(ar)
-            if any(_seg_hits_box(p, q, tb, 6) for p, q in zip(pts, pts[1:])):
+            runs = [(p, q) for p, q in zip(pts, pts[1:]) if _seg_hits_box(p, q, tb, 6)]
+            if own:
+                # Excalidraw cuts its own line out under a bound label: centred on the run
+                # that is the normal inline-label look; off-centre the line stabs into it
+                cx, cy = (tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2
+                off = [1 for p, q in runs
+                       if (abs(p[1] - q[1]) < 0.5 and abs(p[1] - cy) > (tb[3] - tb[1]) * 0.25)
+                       or (abs(p[0] - q[0]) < 0.5 and abs(p[0] - cx) > (tb[2] - tb[0]) * 0.25)
+                       or (abs(p[1] - q[1]) >= 0.5 and abs(p[0] - q[0]) >= 0.5)]
+                if off:
+                    warn("arrow stabs its own label off-centre", f"{_q(t['text'])} at {_at(tb)}")
+            elif runs:
                 style = "" if ar.get("strokeStyle", "solid") == "solid" else ar["strokeStyle"] + " "
                 warn(f"{style}{ar['type']} crosses text", f"{_q(t['text'])} at {_at(tb)}")
+
+    # ---- arrowheads must not sit on/under text (labels, zone titles, notes) ----------
+    for ar in arrows:
+        pts = _pts(ar)
+        ends = [(True, ar.get("endArrowhead", "arrow"))] + [(False, ar.get("startArrowhead"))]
+        for at_end, head in ends:
+            if not head or len(pts) < 2:
+                continue
+            hp = _head(pts, at_end)
+            tip = hp[0]
+            for t in texts:
+                b = ink[t["id"]]
+                if _inside((tip[0], tip[1], tip[0], tip[1]), b, tol=2) or any(
+                        _seg_hits_box(p, q, hit[t["id"]], 3) for p, q in zip(hp, hp[1:])):
+                    warn("arrowhead on text", f"{_q(t['text'])} at {_at(b)}, tip {_at(tip)}")
+
+    # ---- a free label belongs next to its arrow (same innermost group) -------------
+    members: dict[str, list] = {}
+    for e in diag:
+        for g in e.get("groupIds") or []:
+            members.setdefault(g, []).append(e)
+    for t in texts:
+        if t.get("containerId"):
+            continue
+        for g in t.get("groupIds") or []:
+            arr = [m for m in members.get(g, []) if m.get("type") == "arrow"]
+            if len(arr) != 1:
+                continue
+            pts = _pts(arr[0])
+            d = min((_box_seg_dist(ink[t["id"]], p, q) for p, q in zip(pts, pts[1:])), default=0)
+            if d > 40:
+                warn("label far from its arrow", f"{_q(t['text'])} {d:.0f}px off its arrow at {_at(ink[t['id']])}")
+            break
+
+    # ---- arrows crossing each other / sharing one line ------------------------------
+    asegs = [(a, p, q) for a in arrows for p, q in zip(_pts(a), _pts(a)[1:])
+             if math.hypot(q[0] - p[0], q[1] - p[1]) > 0.5]
+    ends_of = {a["id"]: (_pts(a)[0], _pts(a)[-1]) for a in arrows}
+    art = [o["box"] for o in objs if o["what"].startswith("icon")]
+    xs, shared = [], {}
+    for i, (a, p, q) in enumerate(asegs):
+        for b, r, s_ in asegs[i + 1:]:
+            if a is b:
+                continue
+            run, mid = _shared_run(p, q, r, s_)
+            if run > 20:
+                k = (a["id"], b["id"])
+                if run > shared.get(k, (0,))[0]:
+                    shared[k] = (run, mid)
+                continue
+            x = _seg_x(p, q, r, s_)
+            if x is None:
+                continue
+            if any(math.hypot(x[0] - e[0], x[1] - e[1]) < 6 for e in ends_of[a["id"]] + ends_of[b["id"]]):
+                continue  # arrows meeting at a shared port / end
+            if any(bx[0] <= x[0] <= bx[2] and bx[1] <= x[1] <= bx[3] for bx in art):
+                continue
+            xs.append(x)
+    if xs:
+        more = " …" if len(xs) > 3 else ""
+        warn("arrows cross", f"{len(xs)} crossing{'s' if len(xs) > 1 else ''} at "
+             + ", ".join(_at(x) for x in xs[:3]) + more)
+    for (ia, ib), (run, at) in shared.items():
+        warn("arrows share a segment", f"{run:.0f}px on one line near {_at(at)} — reads as one arrow")
+
+    # ---- an arrow cutting straight through a zone it neither starts nor ends in ------
+    zones = [e for e in shapes if e["type"] == "rectangle" and e.get("strokeStyle") in ("dashed", "dotted")
+             and e.get("width", 0) >= 120 and e.get("height", 0) >= 80]
+
+    def _lane(zn):  # swimlanes: a row/column of equal-height (or equal-width) neighbours
+        a = _box(zn)
+        for o in zones:
+            if o is zn:
+                continue
+            b = _box(o)
+            if (abs(a[1] - b[1]) < 3 and abs(a[3] - b[3]) < 3 and min(abs(a[2] - b[0]), abs(b[2] - a[0])) < 80) or \
+               (abs(a[0] - b[0]) < 3 and abs(a[2] - b[2]) < 3 and min(abs(a[3] - b[1]), abs(b[3] - a[1])) < 80):
+                return True
+        return False
+
+    for zn in [zn for zn in zones if not _lane(zn)]:
+        zb = _box(zn)
+        title = next((t["text"] for t in sorted(texts, key=lambda t: (ink[t["id"]][1], ink[t["id"]][0]))
+                      if _inside(ink[t["id"]], zb) and ink[t["id"]][1] - zb[1] < 50 and not t.get("containerId")), None)
+        near = (zb[0] - 4, zb[1] - 4, zb[2] + 4, zb[3] + 4)
+        for ar in arrows:
+            pts = _pts(ar)
+            if any(near[0] <= x <= near[2] and near[1] <= y <= near[3] for x, y in (pts[0], pts[-1])):
+                continue
+            if any(_seg_hits_box(p, q, _shrink(zb, 2), 10) for p, q in zip(pts, pts[1:])):
+                warn("arrow cuts through a zone", f"{_q(title or 'zone')} at {_at(zb)}, arrow {_at(pts[0])}→{_at(pts[-1])}")
 
     # ---- shape / frame / boundary edges through text ------------------------------
     for t in texts:
@@ -372,6 +563,34 @@ def lint(data: dict) -> list[str]:
     return out
 
 
+BUDGET_W, BUDGET_H = 2400, 1300   # one screen: what a reader takes in without panning
+
+
+def is_sequence(data: dict) -> bool:
+    """Lifelines: ≥2 long vertical lines starting at the same height."""
+    tops = {}
+    for e in data.get("elements", []):
+        if e.get("type") != "line" or e.get("isDeleted") or len(e.get("points") or []) != 2:
+            continue
+        (x0, y0), (x1, y1) = _pts(e)
+        if abs(x0 - x1) < 1 and abs(y1 - y0) >= 300:
+            tops.setdefault(round(min(y0, y1) / 4), set()).add(round(x0))
+    return any(len(xs) >= 2 for xs in tops.values())
+
+
+def board_lint(data: dict) -> list[str]:
+    """Board-level budget (kept out of lint() so element checks stay composable)."""
+    x0, y0, x1, y1 = scene_bounds(data)
+    w, h = x1 - x0, y1 - y0
+    out = []
+    if w > BUDGET_W or h > BUDGET_H:
+        out.append(f"WARN over one-screen budget: {w:.0f}×{h:.0f} (max {BUDGET_W}×{BUDGET_H}) — "
+                   "split by phase/path, mark details level=, shorten labels")
+    if h > w and not is_sequence(data):
+        out.append(f"WARN portrait board: {w:.0f}×{h:.0f} — lay it out left→right (landscape)")
+    return out
+
+
 # ================================================================ report ====
 def scene_bounds(data: dict):
     xs, ys = [], []
@@ -423,16 +642,26 @@ def compact(issues: list[str], limit: int = MAX_LINES - 1) -> list[str]:
             uniq = list(dict.fromkeys(ds))
             ex = "; ".join(uniq[:2])
             lines.append(f"{sev} {kind} ×{len(ds)}, e.g. {ex}" + (" …" if len(uniq) > 2 else ""))
+    limit = max(limit, 3)
     if len(lines) > limit:
         rest = lines[limit - 1:]
         lines = lines[: limit - 1] + [f"… +{len(rest)} more kinds ({sum(1 for l in rest if l.startswith('ERROR'))} ERROR) — run with --all"]
     return lines
 
 
-def report(name: str, data: dict, issues: list[str], png: dict | None = None, full: bool = False) -> str:
+def report(name: str, data: dict, issues: list[str], png: dict | None = None, full: bool = False,
+           checks: list[str] | None = None) -> str:
+    """One compact block per file: summary · check lines · lint lines · png."""
     lines = [f"── {name}: {summary(data, png)}"]
+    if png and png.get("crop"):           # zoom: the block is just where to look
+        lines.append(f"  png: {png['png']}")
+        return "\n".join(lines)
+    chk = list(dict.fromkeys(checks or []))
+    if len(chk) > 8 and not full:
+        chk = chk[:7] + [f"check: … +{len(chk) - 7} more"]
+    lines += ["  " + c for c in chk]
     if issues:
-        lines += ["  " + l for l in (issues if full else compact(issues))]
+        lines += ["  " + l for l in (issues if full else compact(issues, MAX_LINES - 1 - len(chk)))]
     else:
         lines.append("  lint: clean")
     if png:
@@ -629,14 +858,24 @@ def parse_crop(s: str | None):
         raise argparse.ArgumentTypeError("--crop wants x,y,w,h in scene coords, e.g. 800,200,900,500")
 
 
+CROP_DIR = Path(tempfile.gettempdir()) / "visualize-crops"
+
+
 def png_path(src: Path, output: Path | None, crop) -> Path:
+    """Full previews sit next to the .excalidraw; zoom crops never touch the
+    diagrams folder — they go to a temp dir (printed in the report)."""
     if output:
         return output
-    return src.with_suffix(".crop.png" if crop else ".png")
+    if crop:
+        tag = "_".join(f"{v:g}" for v in crop)
+        return CROP_DIR / f"{Path(src).stem}.crop-{tag}.png"
+    return Path(src).with_suffix(".png")
 
 
-def process(paths: list[Path], no_png=False, output=None, scale=None, crop=None, embed=False, full=False) -> int:
-    """Lint (+ render, sharing one browser) each file, print a compact report. Returns #ERRORs."""
+def process(paths: list[Path], no_png=False, output=None, scale=None, crop=None, embed=False, full=False,
+            checks: dict | None = None) -> int:
+    """Lint (+ render, sharing one browser) each file and print one compact block per
+    file. checks maps a path to the build script's 'check:' lines. Returns #ERRORs."""
     errors = 0
     loaded = []
     for p in paths:
@@ -646,23 +885,26 @@ def process(paths: list[Path], no_png=False, output=None, scale=None, crop=None,
             print(f"── {p}: ERROR cannot read: {ex}")
             errors += 1
     r = None
-    if not no_png and loaded:
+    if (not no_png or crop) and loaded:
         try:
             r = Renderer().start()
         except RendererUnavailable as ex:
             print(f"(no png: {ex})")
     try:
         for p, data in loaded:
-            issues = lint(data)
+            chk = (checks or {}).get(str(p), [])
+            issues = [] if crop else lint(data) + board_lint(data)
             info = None
             if r:
                 try:
                     info = r.render(data, png_path(Path(p), output, crop), scale, crop, embed)
-                    issues += info["repairs"]
+                    if not crop:
+                        issues += info["repairs"]
                 except Exception as ex:  # one bad file shouldn't kill the batch
                     issues.append(f"ERROR render failed: {str(ex).splitlines()[0][:200]}")
             errors += sum(1 for i in issues if i.startswith("ERROR"))
-            print(report(str(p), data, issues, info, full))
+            errors += sum(1 for c in dict.fromkeys(chk) if c.startswith("check: ERROR"))
+            print(report(str(p), data, issues, info, full, chk))
     finally:
         if r:
             r.close()
@@ -675,7 +917,7 @@ def main():
     ap.add_argument("-o", "--output", type=Path, help="png path (single input only)")
     ap.add_argument("--scale", type=float, help="px per scene unit (default: auto, long edge ~1600 px)")
     ap.add_argument("--no-png", action="store_true", help="lint only, no browser")
-    ap.add_argument("--crop", type=parse_crop, help="x,y,w,h scene region → <name>.crop.png")
+    ap.add_argument("--crop", type=parse_crop, help="x,y,w,h scene region → zoomed PNG in a temp dir (no lint)")
     ap.add_argument("--embed", action="store_true", help="embed the scene in the PNG (Excalidraw re-opens it)")
     ap.add_argument("--all", action="store_true", help="print every issue instead of the grouped summary")
     a = ap.parse_args()

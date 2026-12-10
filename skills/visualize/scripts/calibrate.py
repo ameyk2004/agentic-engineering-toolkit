@@ -38,7 +38,7 @@ SAMPLES = [  # (text, size, font)
     ("302 Location: long_url", 13, 5), ("HIT → 302 from edge", 13, 5), ("WWW mmm iii lll", 20, 5),
     ("UPDATE_ROLLBACK_COMPLETE — old stack restored,", 16, 5), ("signed out in this browser — every app", 20, 5),
     ("code PK · long_url", 14, 3), ("HttpOnly · Secure · Lax · 10 min", 12, 3),
-    ("Set-Cookie  __Host-esp_session = ;  Max-Age 0", 13, 3),
+    ("Set-Cookie  __Host-session = ;  Max-Age 0", 13, 3),
     ("Mac · Chrome   Product SPA", 16, 2), ("Environment card header", 16, 2),
     ("ApiUrl · TableName", 14, 6), ("Nunito sample ✓ done", 18, 6),
     ("Virgil legacy label", 20, 1), ("A quick brown fox jumps", 24, 1), ("tiny 12px note: ttl ≤ 60s", 12, 5),

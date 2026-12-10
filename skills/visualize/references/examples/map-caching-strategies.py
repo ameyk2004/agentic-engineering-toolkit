@@ -1,9 +1,9 @@
 """CONCEPT MAP (no time order): caching strategies → what can go wrong → fixes.
 
-A map is a System with numbered=False and icon=None: clusters are zones, every
-edge is a short relationship ("risks", "avoids"), each node's tech line is its
-one-line definition. Green = the problem a strategy avoids; the hot spot (the
-concern most strategies share) is the one red node.
+A map is a System with numbered=False and kind="concept" (no icon): clusters
+are zones, every edge is a short relationship ("risks", "avoids"), each node's
+tech line is its one-line definition. Green = the problem a strategy avoids;
+the hot spot (the concern most strategies share) is the one red node.
 
     python3 ../../scripts/viz.py map-caching-strategies.py   # build + lint + PNG (in cwd)
 """
@@ -22,7 +22,7 @@ s.zone("fix", "mitigations")
 
 
 def concept(id, label, zone, what, tone=None):
-    s.node(id, label, kind="concept", zone=zone, tech=what, icon=None, tone=tone)
+    s.node(id, label, kind="concept", zone=zone, tech=what, tone=tone)
 
 
 concept("aside", "cache-aside", "read", "app: GET → miss → DB → SET")
@@ -43,9 +43,8 @@ concept("coalesce", "request coalescing", "fix", "1 loader per key, rest wait")
 concept("jitter", "jittered TTL", "fix", "TTL ± 10% random")
 concept("swr", "stale-while-revalidate", "fix", "serve stale, refresh async")
 
-s.edge("aside", "stale", "risks")
-s.edge("aside", "herd", "risks")
 s.edge("rthru", "herd", "risks")
+s.edge("aside", ["stale", "herd"], "risks")   # fan-out: "risks" said once
 s.edge("wthru", "stale", "avoids", tone="ok")
 s.edge("wthru", "lat", "adds")
 s.edge("wback", "lat", "avoids", tone="ok")

@@ -4,7 +4,7 @@ The attacker is a red participant; their numbered moves are red, the exact
 check that stops each one is green, and the block ends with what they walk
 away with. The legitimate flow runs before and after, unaffected.
 
-    python3 sequence-webhook-replay-attack.py [out.excalidraw]
+    python3 sequence-webhook-replay-attack.py [out.excalidraw]   # default: diagrams/sequence-webhook-replay-attack.excalidraw
 """
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
@@ -36,4 +36,4 @@ s.msg("Payment provider", "Webhook endpoint", "next real webhook evt_43",
       sub="fresh t · new id → processed as usual")
 s.finish()
 
-d.save(sys.argv[1] if len(sys.argv) > 1 else "sequence-webhook-replay-attack.excalidraw")
+d.save(out("sequence-webhook-replay-attack"))

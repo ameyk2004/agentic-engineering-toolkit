@@ -66,4 +66,4 @@ the model and drawn at L5. `check()` returns `ERROR:` (unreachable node,
 one-exit decision, unlabelled branch, data op with no table) and `WARN:`
 (write with no fields, bare function name as a label, dead end, the
 call-chain smell) — answer the question a WARN asks; don't delete the node.
-Example: `examples/flow-deploy-conceptual.py`.
+Example: the "Place order" model in the `scripts/flow.py` docstring. Keep it to one section — a flowchart over one screen is a sign to zoom further.

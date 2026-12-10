@@ -179,17 +179,17 @@ def test_check_errors():
     s.node("a", "A", tech="Go")
     s.node("a", "A again", tech="Go")
     s.node("b", "B", zone="ghost", tech="Go")
-    s.edge("a", "b")                       # no label
+    s.edge("a", "b")                       # no label: a WARN (structural links are fine)
     s.edge("a", "missing", "GET /x")       # unknown node
-    s.edge("a", "z", "GET /y")             # a zone is not a node
-    errs = [p for p in s.check() if p.startswith("ERROR")]
-    text = "\n".join(errs)
+    s.edge("a", "z", "GET /y")             # an edge may end on a zone
+    out = s.check()
+    text = "\n".join(p for p in out if p.startswith("ERROR"))
     assert "duplicate id 'a'" in text, text
     assert "unknown parent zone 'nope'" in text, text
     assert "unknown zone 'ghost'" in text, text
-    assert "no label" in text, text
     assert "unknown node 'missing'" in text, text
-    assert "is a zone, not a node" in text, text
+    assert "a→z" not in text, text
+    assert any(p.startswith("WARN") and "no label" in p for p in out), out
 
 
 def test_check_warnings():
@@ -318,7 +318,8 @@ def test_render_into_existing_doc_and_auto_direction():
     assert min(xs) >= 200 - 1 and min(ys) >= 300 - 1, (min(xs), min(ys))
     assert box.x == 200 and box.y == 300 and box.w > 0 and box.h > 0
     L = chat(direction="auto").layout()
-    assert L["w"] > 1.6 * L["h"], (L["w"], L["h"])   # auto keeps the landscape board
+    assert L["w"] > 1.2 * L["h"], (L["w"], L["h"])   # auto keeps a landscape board...
+    assert L["w"] + 90 <= 2400 and L["h"] + 150 <= 1300, (L["w"], L["h"])   # ...inside one screen
 
 
 def test_elbowed_arrows_carry_fixed_points():
@@ -451,11 +452,19 @@ def test_brand_logos_and_kind_icons():
     s.node("db", "orders", kind="db", tech="Postgres 16")
     s.node("q", "events", kind="queue", tech="Kafka")
     s.node("api", "API", kind="service", tech="Go · gRPC")
+    s.node("plain", "Billing", kind="service", tech="gRPC")
+    s.node("app", "Rider app", kind="mobile", tech="JS · iOS · Android")
+    s.node("push", "Push", kind="service", tech="APNs · FCM")
     s.node("c", "sessions", kind="cache", tech="in-memory")
+    s.node("lb", "LB", kind="lb", tech="L7")
     m = {k: s._measure_node(n) for k, n in s.nodes.items()}
     assert m["db"]["icon"] == "logo:postgresql" and m["q"]["icon"] == "logo:apachekafka"
-    assert m["api"]["icon"] == system.icons.KIND["service"], "languages never become the icon"
+    assert m["api"]["icon"] == "logo:go", "a language leading a service's tech is its logo"
+    assert m["plain"]["icon"] is None, "a plain service gets no gear"
+    assert m["app"]["icon"] == system.icons.KIND["mobile"], "only the primary tech counts; JS isn't a client logo"
+    assert m["push"]["icon"] is None, "no FCM/Firebase logo from a secondary token"
     assert m["c"]["icon"] is None, "a cylinder gets a brand logo or nothing"
+    assert m["lb"]["icon"] == system.icons.KIND["lb"]
 
 
 def test_numbering_warns_on_two_stories():
@@ -465,6 +474,186 @@ def test_numbering_warns_on_two_stories():
     assert any("two stories" in p for p in s.check())
     assert not any("two stories" in p for p in url_shortener().check())
     assert not any("two stories" in p for p in chat().check()), "fan-out from one actor is one story"
+
+
+def test_parallel_edges_merge_and_fanout_labels_once():
+    s = System("x")
+    s.node("a", "A", tech="Go")
+    s.node("b", "B", tech="Go")
+    s.node("c", "C", kind="pod")
+    s.node("d", "D", kind="pod")
+    s.edge("a", "b", "GetCart", step="C3")
+    s.edge("a", "b", "EmptyCart", step="C9")
+    s.edge("a", ["c", "d"], "creates", step=False)
+    texts = s._label_texts(200, 4)
+    assert texts[0]["text"] == "C3\u00a0\u00a0GetCart\nC9\u00a0\u00a0EmptyCart" and texts[1] is None
+    assert texts[2]["text"] == "creates" and texts[3]["text"] == ""
+    data = s.render().to_dict()
+    assert len(arrows(data)) == 3 and integrity(data) == []
+
+
+def test_state_machine_primitives_and_self_loops():
+    s = System("Order states", numbered=False)
+    s.initial("start", at=(0, 0))
+    s.node("pending", "PENDING", at=(1, 0))
+    s.node("paid", "PAID", at=(2, 0))
+    s.final("cancelled", "CANCELLED", tone="err", at=(1, 1))
+    s.final("end", at=(3, 0))
+    s.edge("start", "pending")
+    s.edge("pending", "paid", "payment.succeeded")
+    s.edge("pending", "pending", "payment.failed [attempts < 3]")
+    s.edge("pending", "cancelled", "timeout 30m", tone="err")
+    s.edge("paid", "end")
+    assert s.check() == [], s.check()
+    G = s.layout()
+    assert G["routes"][2]["kind"] == "loop"
+    data = s.render().to_dict()
+    assert integrity(data) == [] and lint(data) == [], lint(data)[:4]
+    assert any(e["type"] == "ellipse" and e["backgroundColor"] == excal.INK for e in data["elements"])
+
+
+def test_tiers_spread_call_chains_and_bump_followers():
+    s = System("x")
+    s.node("u", "Users", kind="users")
+    s.node("ing", "Ingress", kind="gateway", tech="nginx")
+    s.node("svc", "Service", kind="lb", tech="ClusterIP")
+    for i in range(5):
+        s.node(f"s{i}", f"svc{i}", kind="service", tech="Go")
+    s.edge("u", "ing", "GET /")
+    s.edge("ing", "svc", "route")
+    s.edge("svc", "s0", "call")
+    for i in range(4):
+        s.edge(f"s{i}", f"s{i + 1}", f"call {i}")
+    cells = s._cells()
+    assert cells["svc"][0] >= cells["ing"][0], "a Service fed by the Ingress never sits left of it"
+    assert len({cells[f"s{i}"][0] for i in range(5)}) > 1, "a call chain spreads over columns"
+    L = s.layout()
+    assert L["w"] > L["h"]
+
+
+def test_grid_zone_swallowing_warns():
+    s = System("x")
+    s.zone("z", "Zone")
+    s.node("a", "A", zone="z", at=(0, 0))
+    s.node("b", "B", zone="z", at=(2, 0))
+    s.node("c", "C", at=(1, 0))
+    s.edge("a", "c", "x")
+    s.edge("c", "b", "y")
+    assert any("swallow" in p and "'c'" in p for p in s.check())
+
+
+def test_level_marks_make_the_hld():
+    def build(level):
+        s = System("x", level=level)
+        s.zone("vpc", "VPC")
+        s.zone("data", "Data", parent="vpc", level=2)
+        s.node("u", "Users", kind="users")
+        s.node("api", "API", zone="vpc", tech="Go")
+        s.node("kgs", "Key-gen", zone="vpc", tech="Go", level=2)
+        s.node("db", "urls", kind="db", zone="data", tech="Postgres")
+        s.edge("u", "api", "POST /urls")
+        s.edge("api", "kgs", "next range")
+        s.edge("api", "db", "INSERT", level=3)
+        return s
+    s1 = build(1)
+    G = s1.layout()
+    assert set(G["boxes"]) == {"u", "api", "db"} and "data" not in G["zones"], G["zones"]
+    assert sum(1 for r in G["routes"] if r) == 1
+    G3 = build(3).layout()
+    assert set(G3["boxes"]) == {"u", "api", "kgs", "db"} and "data" in G3["zones"]
+    big = System("x", level=1)
+    for i in range(8):
+        big.node(f"n{i}", f"N{i}", tech="Go")
+    for i in range(7):
+        big.edge(f"n{i}", f"n{i + 1}", f"call {i}")
+    assert any("HLD should be ≤7 boxes" in p for p in big.check())
+
+
+def test_render_prints_check_lines():
+    import io, contextlib
+    s = System("x")
+    s.node("a", "A", tech="Go")
+    s.node("b", "B", tech="Go")
+    s.edge("a", "b")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        s.render()
+    lines = [l for l in buf.getvalue().splitlines() if l.startswith("check: ")]
+    assert lines and lines[0].startswith("check: WARN"), lines
+    buf = io.StringIO()
+    t = System("y")
+    t.node("a", "A", tech="Go")
+    t.node("b", "B", tech="Go")
+    t.edge("a", "b", "GET /x")
+    with contextlib.redirect_stdout(buf):
+        t.render()
+    assert "check: clean" in buf.getvalue()
+
+
+def test_fanout_shares_one_step_and_only_fanout_dedupes():
+    s = System("x")
+    s.node("rs", "ReplicaSet", tech="k8s")
+    s.node("a", "A", kind="pod")
+    s.node("b", "B", kind="pod")
+    s.node("c", "C", kind="pod")
+    s.node("z", "Z", tech="Go")
+    s.edge("rs", ["a", "b"], "creates")
+    s.edge("rs", "c", "creates")      # an independent edge with the same text keeps its label
+    s.edge("z", "a", "probe")
+    nums = s._numbers()
+    assert nums[0] == nums[1] == "1" and nums[2] == "2", nums
+    t = s._label_texts(200, 4)
+    assert t[0]["text"] and t[1]["text"] == "" and t[2]["text"], t
+    m = System("y")
+    m.node("o", "O", at=(0, 0))
+    m.node("p", "P", at=(1, 0))
+    m.edge("o", "p", "GetCart", step=3)
+    m.edge("o", "p", "EmptyCart", step=9)
+    assert m._label_texts(320, 3)[0]["text"] == "3\u00a0\u00a0GetCart\n9\u00a0\u00a0EmptyCart"
+    zt = System("w")
+    zt.zone("k8s", "Cluster")
+    zt.node("u", "Users", kind="users")
+    zt.node("p", "Pod", kind="pod", zone="k8s")
+    zt.edge("u", "k8s", "HTTPS")
+    assert not any("isolated" in w for w in zt.check()), zt.check()
+
+
+def test_side_and_via_are_validated():
+    s = System("x")
+    s.node("a", "A")
+    s.note("a", "x", side="bottom")
+    s.record("a", "WRITE t", side="top")
+    assert [a["side"] for a in s.anns] == ["below", "above"]
+    for bad in (lambda: s.note("a", "x", side="middle"), lambda: s.edge("a", "a", "x", via="around")):
+        try:
+            bad()
+        except ValueError as ex:
+            assert "use one of" in str(ex)
+        else:
+            raise AssertionError("no ValueError")
+
+
+def test_language_logos_only_when_they_distinguish():
+    if system.icons is None:
+        raise Skip("icons.py missing")
+    s = System("x")
+    for i in range(3):
+        s.node(f"g{i}", f"svc{i}", kind="service", tech="Go")
+    s.node("py", "ml", kind="service", tech="Python")
+    s.node("db", "orders", kind="db", tech="Postgres")
+    m = {k: s._measure_node(n) for k, n in s.nodes.items()}
+    assert m["g0"]["icon"] is None and m["py"]["icon"] is None, "three Go boxes: languages say nothing"
+    assert m["db"]["icon"] == "logo:postgresql", "brands stay"
+    assert system.icons.KIND["sms"] != system.icons.KIND["email"] != system.icons.KIND["push"]
+
+
+def test_dashed_labels_sit_beside_their_line():
+    need_elk()
+    s = url_shortener(direction=None)
+    G = s.layout()
+    for i, (e, pl) in enumerate(zip(s.edges, G["placed"])):
+        if pl and e["async"] and G["labels"][i] and not G["labels"][i]["free"]:
+            assert pl["beside"], e["label"]   # Excalidraw's export doesn't mask dashed lines
 
 
 def test_excalidraw_import_changes_nothing():

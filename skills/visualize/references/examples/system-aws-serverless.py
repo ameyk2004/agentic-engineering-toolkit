@@ -2,10 +2,10 @@
 
 Two stories on one board, each with its own step prefix: U = upload + resize
 (presigned PUT straight to S3, resize off an S3 event via SQS), R = read
-(thumbs served from CloudFront). AWS library icons via icon="aws:<Item>".
-at=(col, row) hand-places each box so every hop is one straight line; a zone
-is the bounding box of its members, so CloudFront (global, not in the region)
-stays in column 0 with the app.
+(thumbs served from CloudFront). S3 / SQS / Lambda in tech pick their AWS icons;
+icon="aws:<Item>" sets the others. at=(col, row) hand-places each box so every
+hop is one straight line; a zone is the bounding box of its members, so
+CloudFront (global, not in the region) stays in column 0 with the app.
 
     python3 ../../scripts/viz.py system-aws-serverless.py   # build + lint + PNG (in cwd)
 """
@@ -18,21 +18,18 @@ from system import System  # noqa: E402
 s = System("Image thumbnails on AWS — serverless (conceptual)", level=3)
 s.zone("aws", "AWS · us-east-1")
 
-s.node("app", "Web / mobile app", kind="client", icon="it:Device", tech="browser · iOS · Android",
-       at=(0, 1))
+s.node("app", "Web / mobile app", kind="client", icon="it:Device", tech="browser · iOS · Android", at=(0, 1))
 s.node("cdn", "CloudFront", kind="cdn", icon="aws:CloudFront", tech="d123.cloudfront.net", at=(0, 2),
        note="cache 1 year (immutable keys)")
 s.node("api", "API Gateway", kind="gateway", zone="aws", icon="aws:API Gateway", tech="HTTP API", at=(1, 0))
-s.node("sign", "upload-url", kind="function", zone="aws", icon="aws:Lambda", tech="Lambda · Node 20", at=(2, 0),
+s.node("sign", "upload-url", kind="function", zone="aws", tech="Lambda · Node 20", at=(2, 0),
        note="presign 5 min, ≤ 20 MB")
 s.node("meta", "images", kind="db", zone="aws", icon="aws:DynamoDB", tech="DynamoDB", at=(3, 0),
        note="PK image_id · status")
-s.node("orig", "originals", kind="bucket", zone="aws", icon="aws:S3", tech="S3", at=(1, 1))
-s.node("q", "resize-jobs", kind="queue", zone="aws", icon="aws:SQS", tech="SQS + DLQ", at=(2, 1),
-       note="3 tries → DLQ")
-s.node("resize", "resize", kind="function", zone="aws", icon="aws:Lambda", tech="Lambda · sharp", at=(3, 1),
-       note="1536 MB · batch 10")
-s.node("thumbs", "thumbs", kind="bucket", zone="aws", icon="aws:S3", tech="S3", note="private · OAC only", at=(3, 2))
+s.node("orig", "originals", kind="bucket", zone="aws", tech="S3", at=(1, 1))
+s.node("q", "resize-jobs", kind="queue", zone="aws", tech="SQS + DLQ", note="3 tries → DLQ", at=(2, 1))
+s.node("resize", "resize", kind="function", zone="aws", tech="Lambda · sharp", note="1536 MB · batch 10", at=(3, 1))
+s.node("thumbs", "thumbs", kind="bucket", zone="aws", tech="S3", note="private · OAC only", at=(3, 2))
 
 # upload: get a URL, PUT straight to S3, resize asynchronously
 s.edge("app", "api", "POST /uploads", step="U1")

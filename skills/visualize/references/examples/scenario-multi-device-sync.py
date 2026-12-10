@@ -5,7 +5,7 @@ numbered arrows are things *she* does or sees, each environment card lists
 where state lives on that device (monospace, exact), and server internals
 sit in their own boundary on the right ("what the server keeps").
 
-    python3 scenario-multi-device-sync.py [out.excalidraw]
+    python3 scenario-multi-device-sync.py [out.excalidraw]   # default: diagrams/scenario-multi-device-sync.excalidraw
 """
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
@@ -57,4 +57,4 @@ devices = d.store(1920, 460, "devices", schema="PK device_id · cursor", w=240)
 d.connect(svc, blocks, "PUT block")
 d.connect(svc, devices, "SET cursor")
 
-d.save(sys.argv[1] if len(sys.argv) > 1 else "scenario-multi-device-sync.excalidraw")
+d.save(out("scenario-multi-device-sync"))

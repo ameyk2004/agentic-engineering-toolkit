@@ -31,10 +31,10 @@ s.note("psp", "provider moves the money back to the card;\nwe only ever hold its
 s.record("hook", "UPDATE  payments", "status = REFUNDED · refunded_at = now()")
 s.record("hook", "UPDATE  orders", "status = REFUNDED")
 
-s.edge("admin", "refunds", "POST /orders/{id}/refund", detail="{ amount, reason } · Cookie: session")
+s.edge("admin", "refunds", "POST /orders/{id}/refund", step=False, detail="{ amount, reason } · Cookie: session")
 s.edge("refunds", "psp", "POST /v1/refunds", step=4, detail="{ payment_id, amount }")
 s.edge("psp", "hook", "POST /webhooks/payments", step=5, detail="refund.succeeded · signature verified")
-s.edge("hook", "reversed", "both rows updated")
+s.edge("hook", "reversed", "both rows updated", step=False)
 s.edge("reversed", "admin", "SSE  order.refunded", step=6, via="bottom")
 
 s.outcome("order REFUNDED — the admin page shows it", near="admin",

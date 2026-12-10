@@ -822,55 +822,128 @@ class Box:
     def bottom(self): return self.y + self.h
 
 
+def out(name: str) -> str:
+    """Save path for a build script: the first CLI argument when one is given,
+    else diagrams/<name>.excalidraw (Doc.save creates the folder).
+
+        d.save(out("login"))    # python3 login.py → diagrams/login.excalidraw
+    """
+    import sys
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+    return f"diagrams/{name[:-11] if name.endswith('.excalidraw') else name}.excalidraw"
+
+
 # ------------------------------------------------------- sequence helper ----
 class Sequence:
     """Sequence diagram in the house style:
     framed, centered title, 200x80 participant boxes, plain vertical lifelines,
     straight arrows, labels floating above (sub-lines below), outcome colors.
 
-    Layout grows downward automatically; call finish() last. The frame wraps
-    everything drawn between Sequence() and finish() (notes, side text, blocks),
-    with at least right_margin past the last participant box.
+    Calls are recorded and laid out at finish() (call it last), so with
+    gap="auto" each pair of neighbouring lifelines gets the room its widest
+    label / sub / note / side text needs (300–640px), and the frame hugs its
+    content. gap=<px> spaces lifelines evenly; left_margin / right_margin=<px>
+    pin frame-edge → outer box. Reading .col or .cursor before finish() fixes
+    the layout from the calls made so far. finish() returns the frame Box, so a
+    second frame goes beside it: Sequence(d, box.right + 80, box.y, "… (2/2)", …).
     """
+    MIN_GAP, MAX_GAP = 300, 640
+    PAD = 80   # frame edge ↔ outer participant box when the margins fit content
 
-    def __init__(self, doc: Doc, x=0, y=0, title=None, participants=(), gap=440,
-                 left_margin=240, right_margin=280, box_w=200, box_h=80):
+    def __init__(self, doc: Doc, x=0, y=0, title=None, participants=(), gap="auto",
+                 left_margin=None, right_margin=None, box_w=200, box_h=80):
         self.d = doc
         self._pre = {e["id"] for e in doc.elements}   # drawn before us: not ours to frame
         self._block = None
         self.x, self.y = x, y
         self.title = title
         self.gap = gap
-        self.left_margin = left_margin
-        self.right_margin = right_margin
+        self.left_margin, self.right_margin = left_margin, right_margin
         self.box_w, self.box_h = box_w, box_h
         # A participant is "Name", ("Name", tone) or ("Name", tone, logo). tone="err"
         # draws the attacker's box and lifeline red; logo renders above the box.
-        self.names, self.ptone = [], {}
-        plogo = {}
+        self.names, self.ptone, self.plogo = [], {}, {}
         for p in participants:
-            if isinstance(p, tuple):
-                self.names.append(p[0])
-                self.ptone[p[0]] = p[1] if len(p) > 1 else None
-                if len(p) > 2:
-                    plogo[p[0]] = p[2]
-            else:
-                self.names.append(p)
-                self.ptone[p] = None
-        self.col = {n: x + left_margin + box_w / 2 + i * gap for i, n in enumerate(self.names)}
-        # Logos sit above the participant boxes; drop the whole band so they never
-        # touch the frame title.
-        self.top = y + (150 if plogo else 100)
-        for n in self.names:
-            self.d.box(self.col[n] - box_w / 2, self.top, n, w=box_w, h=box_h,
-                       tone=self.ptone[n], label_color=TONES[self.ptone[n]])
-            if n in plogo:
-                self.d.logo(plogo[n], self.col[n] - 22, self.top - 60, size=44)
-        self.cursor = self.top + box_h + 100   # first arrow y
+            p = p if isinstance(p, tuple) else (p,)
+            self.names.append(p[0])
+            self.ptone[p[0]] = p[1] if len(p) > 1 else None
+            if len(p) > 2:
+                self.plogo[p[0]] = p[2]
+        # logos sit above the boxes; drop the band so they never touch the title
+        self.top = y + (130 if self.plogo else 80)
+        self._ops = []                          # recorded calls, replayed by _layout()
+        self._col = None
+        self._cursor = self.top + box_h + 80    # first arrow y
+
+    # ---- recorded API (drawn at finish) ----
+    def _call(self, name, kw):
+        kw = {k: v for k, v in kw.items() if k not in ("self", "__class__")}
+        for k in ("frm", "to", "who"):
+            if k in kw and kw[k] not in self.ptone:
+                raise KeyError(f"{kw[k]!r} is not a participant; have {self.names}")
+        if self._ops is None:
+            getattr(self, "_" + name)(**kw)
+        else:
+            self._ops.append((name, kw))
+        return self
+
+    def msg(self, frm, to, label, sub=None, tone=None, label_tone=None, dashed=False,
+            note=None, note_tone=None, size=20):
+        """Arrow frm→to at the current row. label above, sub (headers/body) below,
+        note = condition text to the right of the receiving side ('IF cache hit').
+        tone="err" turns the arrow red too (failure paths must pop); "ok" colors
+        only the label. Responses are solid by default — use ret() (dashed) when
+        the diagram should tell calls and replies apart."""
+        return self._call("msg", locals())
+
+    def ret(self, frm, to, label, **kw):
+        """Response / return arrow: same as msg() but dashed."""
+        kw.setdefault("dashed", True)
+        return self.msg(frm, to, label, **kw)
+
+    def side(self, who, text, side="left", arrow_to=None, tone=None, size=18, mono=None):
+        """Local work at a participant (e.g. 'cart ↓ priceCart()').
+        side='left' places the block left of the lifeline. arrow_to adds a short
+        down-arrow and a second line of text below it; mono=None sets that line in
+        monospace when it looks like code or values (=, (), [], {}, snake_case, a.b)."""
+        return self._call("side", locals())
+
+    def begin_block(self, label, tone="muted"):
+        """Open an if/else or alt region: a dashed box drawn around every row added
+        until end_block(). Label top-left ("IF cookie exists", "ELSE", "RETRY").
+        Nestable is not supported; close one before opening the next."""
+        return self._call("begin_block", locals())
+
+    def end_block(self, pad_bottom=10):
+        return self._call("end_block", locals())
+
+    def divider(self, text, tone="warn"):
+        """Phase label across the diagram (e.g. 'PHASE 2 — refresh')."""
+        return self._call("divider", locals())
+
+    def space(self, h=40):
+        return self._call("space", locals())
+
+    @property
+    def col(self):
+        self._layout()
+        return self._col
+
+    @property
+    def cursor(self):
+        self._layout()
+        return self._cursor
+
+    @cursor.setter
+    def cursor(self, v):
+        self._layout()
+        self._cursor = v
 
     def _lx(self, who):
         return self.col[who]
 
+    # ---- measuring ----
     @staticmethod
     def _bounds(els):
         """(x0, y0, x1, y1) of elements, polylines by their points."""
@@ -882,134 +955,243 @@ class Sequence:
                 xs += [e["x"], e["x"] + e["width"]]; ys += [e["y"], e["y"] + e["height"]]
         return (min(xs), min(ys), max(xs), max(ys)) if xs else None
 
-    def msg(self, frm, to, label, sub=None, tone=None, label_tone=None, dashed=False,
-            note=None, note_tone=None, size=20):
-        """Arrow frm→to at the current row. label above, sub (headers/body) below,
-        note = condition text to the right of the receiving side ('IF cache hit').
-        tone="err" turns the arrow red too (failure paths must pop); "ok" colors
-        only the label. Responses are solid by default — use ret() (dashed) when
-        the diagram should tell calls and replies apart."""
-        y = self.cursor
-        x1, x2 = self._lx(frm), self._lx(to)
-        if frm == to:  # self call: small loop to the right
-            self.d.arrow((x1, y), (x1 + 80, y), (x1 + 80, y + 40), (x1 + 4, y + 40),
-                         tone=tone, curved=False)
-            self.d.text(x1 + 100, y + 6, label, size=16, tone=label_tone or tone)
-            self.cursor += 100
-            return
-        lt = label_tone or tone
-        mid = (x1 + x2) / 2
-        skipped = [c for n, c in self.col.items() if min(x1, x2) < c < max(x1, x2)]
-        if skipped:
-            # arrow jumps over other lifelines: white patch behind the label so
-            # the lifeline doesn't run through the text
-            lw, lh = text_size(label, size)
-            m = self.d.rect(mid - lw / 2 - 8, y - 44, lw + 16, lh + 8, color="transparent",
-                            fill="#ffffff", width=1, rounded=False, customData={"mask": True})
-        t = self.d.text(mid, y - 40, label, size=size, align="center", tone=lt)
-        if skipped:
-            t["customData"] = {"masked": True}
-            _pair(m, t)
-        self.d.arrow((x1, y), (x2, y), tone=None if tone in (None, "ok") else tone,
-                     dashed=dashed)
-        step = 80
-        if sub:
-            self.d.text(mid, y + 20, sub, size=16 if "\n" in sub else 18, align="center",
-                        font=MONO if sub.lstrip().startswith(("{", "[")) else HAND)
-            step += 20 + int(text_size(sub, 18)[1])
-        if note:
-            self.d.text(max(x1, x2) + 40, y - 20, note, size=18, tone=note_tone)
-        self.cursor += snap(step)
+    def _box_w(self, name):  # what Doc.box() will make of it
+        return max(self.box_w, snap(text_size(name, 20)[0] + 60))
 
-    def ret(self, frm, to, label, **kw):
-        """Response / return arrow: same as msg() but dashed."""
-        kw.setdefault("dashed", True)
-        return self.msg(frm, to, label, **kw)
+    @staticmethod
+    def _sub_style(sub):
+        return (16 if "\n" in sub else 18), (MONO if sub.lstrip().startswith(("{", "[")) else HAND)
 
     _CODE = re.compile(r"[=(){}\[\]]|\w_\w|\w\.\w")
 
-    def side(self, who, text, side="left", arrow_to=None, tone=None, size=18, mono=None):
-        """Local work at a participant (e.g. 'cart ↓ priceCart()').
-        side='left' places the block left of the lifeline. arrow_to adds a short
-        down-arrow and a second line of text below it; mono=None sets that line in
-        monospace when it looks like code or values (=, (), [], {}, snake_case, a.b)."""
-        x = self._lx(who)
-        y = self.cursor - 20
+    def _side_style(self, arrow_to, size, mono):
+        if arrow_to and (mono or (mono is None and self._CODE.search(arrow_to))):
+            return MONO, size - 2
+        return HAND, size
+
+    def _demands(self, name, kw):
+        """Room one recorded call needs, as (i, j, px): lifelines i and j at least
+        px apart; i = -1: px between the frame edge and the first lifeline."""
+        ix, last = self.names.index, len(self.names) - 1
+        if name == "msg":
+            i, j = sorted((ix(kw["frm"]), ix(kw["to"])))
+            if i == j:  # self call: loop + label right of the lifeline
+                if i < last:
+                    yield i, i + 1, 76 + text_size(kw["label"], 16)[0] + 24
+                return
+            w = text_size(kw["label"], kw["size"])[0]
+            if kw["sub"]:
+                ss, sf = self._sub_style(kw["sub"])
+                w = max(w, text_size(kw["sub"], ss, sf)[0])
+            yield i, j, w + 60
+            if kw["note"] and j < last:
+                yield j, j + 1, 40 + text_size(kw["note"], 18)[0] + 24
+        elif name == "side":
+            i = ix(kw["who"])
+            font2, size2 = self._side_style(kw["arrow_to"], kw["size"], kw["mono"])
+            w = max(text_size(kw["text"], kw["size"])[0],
+                    text_size(kw["arrow_to"], size2, font2)[0] if kw["arrow_to"] else 0)
+            if kw["side"] == "left":
+                yield (i - 1, i, 40 + w + 24) if i > 0 else (-1, 0, 40 + w + 30)
+            elif i < last:
+                yield i, i + 1, 40 + w + 24
+
+    def _layout(self):
+        """Fix the lifeline x's from the calls recorded so far, draw the
+        participant boxes, then replay the calls. Runs once."""
+        if self._ops is None:
+            return
+        ops, self._ops = self._ops, None
+        names = self.names
+        bw = {n: self._box_w(n) for n in names}
+        left = self.PAD + bw[names[0]] / 2
+        need = sorted((d for name, kw in ops for d in self._demands(name, kw)),
+                      key=lambda d: d[1] - d[0])   # short spans first
+        for i, _, px in need:
+            if i < 0:
+                left = max(left, px)
+        if self.gap == "auto":
+            gaps = [max(self.MIN_GAP, (bw[a] + bw[b]) / 2 + 60) for a, b in zip(names, names[1:])]
+            for i, j, px in need:
+                short = px - sum(gaps[i:j]) if i >= 0 else 0
+                if short > 0:  # widen every gap the span covers, evenly, up to MAX_GAP
+                    for g in range(i, j):
+                        gaps[g] = max(gaps[g], min(self.MAX_GAP, gaps[g] + short / (j - i)))
+            gaps = [GRID * math.ceil(g / GRID) for g in gaps]
+        else:
+            gaps = [self.gap] * (len(names) - 1)
+        if self.left_margin is not None:
+            left = self.left_margin + self.box_w / 2
+        cx = self.x + GRID * math.ceil(left / GRID)
+        self._col = {}
+        for i, n in enumerate(names):
+            self._col[n] = cx
+            cx += gaps[i] if i < len(gaps) else 0
+            self.d.box(self._col[n] - bw[n] / 2, self.top, n, w=bw[n], h=self.box_h,
+                       tone=self.ptone[n], label_color=TONES[self.ptone[n]])
+            if n in self.plogo:
+                self.d.logo(self.plogo[n], self._col[n] - 22, self.top - 60, size=44)
+        for name, kw in ops:
+            getattr(self, "_" + name)(**kw)
+
+    # ---- drawing (rows) ----
+    def _next(self, bottom):
+        """Advance to the next row: its label starts 20px below `bottom`."""
+        self._cursor = 10 * math.ceil((bottom + 54) / 10)
+
+    def _room(self, who, x, side="right"):
+        """Free px from x to the neighbouring lifeline (24px clear); None at the edge."""
+        i = self.names.index(who)
+        if side == "right":
+            return None if i == len(self.names) - 1 else self._col[self.names[i + 1]] - 24 - x
+        return None if i == 0 else x - self._col[self.names[i - 1]] - 24
+
+    @staticmethod
+    def _wrap(text, size, font, room, max_lines=3):
+        """Greedy word wrap to room px; None if a word is wider or it needs > max_lines."""
+        if room is None or text_size(text, size, font)[0] <= room:
+            return text
+        lines = []
+        for para in text.split("\n"):
+            cur = ""
+            for word in para.split(" "):
+                cand = f"{cur} {word}" if cur else word
+                if text_size(cand, size, font)[0] <= room:
+                    cur = cand
+                elif not cur or text_size(word, size, font)[0] > room:
+                    return None
+                else:
+                    lines.append(cur)
+                    cur = word
+            lines.append(cur)
+        return "\n".join(lines) if len(lines) <= max_lines else None
+
+    def _note(self, who, y, note, tone):
+        """Condition text right of the receiving lifeline, centred on the arrow.
+        Wrapped to fit before the next lifeline; if it can't, moved past the last
+        lifeline, where no arrow runs. Returns its bottom."""
+        x = self._col[who] + 40
+        fit = self._wrap(note, 18, HAND, self._room(who, x))
+        if fit is None:
+            x = self._col[self.names[-1]] + 40
+        else:
+            note = fit
+        h = text_size(note, 18)[1]
+        self.d.text(x, y - h / 2, note, size=18, tone=tone)
+        return y + h / 2
+
+    def _msg(self, frm, to, label, sub, tone, label_tone, dashed, note, note_tone, size):
+        y = self._cursor
+        x1, x2 = self._col[frm], self._col[to]
+        lt = label_tone or tone
+        if frm == to:  # self call: small loop to the right, label beside it
+            self.d.arrow((x1, y), (x1 + 60, y), (x1 + 60, y + 30), (x1 + 4, y + 30),
+                         tone=tone, curved=False)
+            text = self._wrap(label, 16, HAND, self._room(frm, x1 + 76)) or label
+            t = self.d.text(x1 + 76, y + 4, text, size=16, tone=lt)
+            return self._next(max(y + 36, t["y"] + t["height"]))
+        mid = (x1 + x2) / 2
+        if any(min(x1, x2) < c < max(x1, x2) for c in self._col.values()):
+            # the arrow jumps over other lifelines: white patch behind the label
+            lw, lh = text_size(label, size)
+            m = self.d.rect(mid - lw / 2 - 8, y - 38, lw + 16, lh + 8, color="transparent",
+                            fill="#ffffff", width=1, rounded=False, customData={"mask": True})
+            t = self.d.text(mid, y - 34, label, size=size, align="center", tone=lt)
+            t["customData"] = {"masked": True}
+            _pair(m, t)
+        else:
+            self.d.text(mid, y - 34, label, size=size, align="center", tone=lt)
+        self.d.arrow((x1, y), (x2, y), tone=None if tone in (None, "ok") else tone,
+                     dashed=dashed)
+        bottom = y + 6
+        if sub:
+            ss, sf = self._sub_style(sub)
+            t = self.d.text(mid, y + 12, sub, size=ss, align="center", font=sf)
+            bottom = t["y"] + t["height"]
+        if note:
+            bottom = max(bottom, self._note(frm if x1 > x2 else to, y, note, note_tone))
+        self._next(bottom)
+
+    def _side(self, who, text, side, arrow_to, tone, size, mono):
+        x = self._col[who]
+        y = self._cursor - 34
+        font2, size2 = self._side_style(arrow_to, size, mono)
+        room = self._room(who, x - 40 if side == "left" else x + 40, side)
+        text = self._wrap(text, size, HAND, room) or text
+        arrow_to = arrow_to and (self._wrap(arrow_to, size2, font2, room) or arrow_to)
         w, h = text_size(text, size)
-        if arrow_to:
-            if mono is None:
-                mono = bool(self._CODE.search(arrow_to))
-            font2, size2 = (MONO, size - 2) if mono else (HAND, size)
-            w2, h2 = text_size(arrow_to, size2, font2)
-            w = max(w, w2)
-        tx = x - 40 - w if side == "left" else x + 40   # finish() widens the frame if needed
+        w2, h2 = text_size(arrow_to, size2, font2) if arrow_to else (0, 0)
+        tx = x - 40 - max(w, w2) if side == "left" else x + 40
         self.d.text(tx, y, text, size=size, tone=tone)
-        yy = y + h + 10
+        yy = y + h + 8
         if arrow_to:
-            ax = tx + 40
-            self.d.arrow((ax, yy), (ax, yy + 60))
-            yy += 80
-            self.d.text(tx, yy, arrow_to, size=size2, font=font2, tone=tone)
-            yy += h2
-        self.cursor = snap(yy + 60)
+            self.d.arrow((tx + 40, yy), (tx + 40, yy + 40))
+            self.d.text(tx, yy + 50, arrow_to, size=size2, font=font2, tone=tone)
+            yy += 50 + h2
+        self._next(yy)
 
-    def begin_block(self, label, tone="muted"):
-        """Open an if/else or alt region: a dashed box drawn around every row added
-        until end_block(). Label top-left ("IF cookie exists", "ELSE", "RETRY").
-        Nestable is not supported; close one before opening the next."""
-        self._block = (self.cursor - 20, label, TONES[tone], len(self.d.elements))
-        self.cursor += 70   # room for the block label above the first row
-        return self
+    def _edges(self):
+        """x range the block boxes and divider lines span."""
+        last = self.names[-1]
+        return self.x + 30, self._col[last] + self._box_w(last) / 2 + 30
 
-    def end_block(self, pad_bottom=10):
+    def _begin_block(self, label, tone):
+        y0 = self._cursor - 36           # 18px below the previous row
+        self._block = (y0, label, TONES[tone], len(self.d.elements))
+        self._cursor = 10 * math.ceil((y0 + 70) / 10)   # label, then the first row
+
+    def _end_block(self, pad_bottom):
         y0, label, color, start = self._block
-        xl, y1 = self.x + 60, self.cursor - 30 + pad_bottom
-        xr = self._lx(self.names[-1]) + 200
+        xl, xr = self._edges()
+        y1 = self._cursor - 38 + pad_bottom
         inner = self._bounds(self.d.elements[start:])
         if inner:  # grow to hold every note / side text drawn inside
             xl, xr = min(xl, inner[0] - 20), max(xr, inner[2] + 24)
-            y1 = max(y1, inner[3] + 16)
+            y1 = inner[3] + 6 + pad_bottom
         r = self.d.rect(xl, y0, xr - xl, y1 - y0, color=color, width=1, dashed=True,
                         customData={"mask": False})
         # behind everything drawn inside it
         self.d.elements.remove(r)
         self.d.elements.insert(0, r)
-        self.d.text(xl + 12, y0 + 8, label, size=16, color=color)
-        self.cursor = y1 + 70   # next row's label starts 30px below the box
+        first = self._col[self.names[0]]
+        lw = text_size(label, 16)[0]
+        lx = xl + 12 if xl + 12 + lw <= first - 12 else first + 12   # don't cross a lifeline
+        self.d.text(lx, y0 + 6, label, size=16, color=color)
         self._block = None
-        return self
+        self._next(y1 + 4)
 
-    def divider(self, text, tone="warn"):
-        """Phase label across the diagram (e.g. 'PHASE 2 — refresh')."""
-        y = self.cursor - 20
-        xl = self.x + 40
-        xr = self._lx(self.names[-1]) + 120
-        self.d.line((xl, y + 30), (xr, y + 30), color=MUTED, width=1, dashed=True)
-        self.d.text(xl, y - 4, text, size=18, tone=tone)
-        self.cursor += 80   # next row's label starts 30px below the line
+    def _divider(self, text, tone):
+        ty = self._cursor - 34
+        xl, xr = self._edges()
+        first = self._col[self.names[0]]
+        tx = xl if xl + text_size(text, 18)[0] <= first - 16 else first + 16
+        self.d.line((xl, ty + 30), (xr, ty + 30), color=MUTED, width=1, dashed=True)
+        self.d.text(tx, ty, text, size=18, tone=tone)
+        self._next(ty + 34)
 
-    def space(self, h=40):
-        self.cursor += h
+    def _space(self, h):
+        self._cursor += h
 
     def finish(self) -> Box:
-        bottom = self.cursor + 20
+        self._layout()
+        bottom = self._cursor
         ours = self._bounds([e for e in self.d.elements if e["id"] not in self._pre])
         # Lifelines go to the FRONT of the element list so every label, sub-line,
         # side note and divider inside the frame renders above them; any text a
         # lifeline passes through then gets a white mask behind it.
         lines = []
         for n in self.names:
-            ln = self.d.line((self.col[n], self.top + self.box_h + 20), (self.col[n], bottom),
+            ln = self.d.line((self._col[n], self.top + self.box_h + 20), (self._col[n], bottom),
                              color=TONES[self.ptone.get(n)])
             self.d.elements.remove(ln)
             lines.append(ln)
         for i, ln in enumerate(lines):
             self.d.elements.insert(i, ln)
-        cols = list(self.col.values())
+        cols = list(self._col.values())
         y0, y1 = self.top + self.box_h + 20, bottom
         masked = []
-        for idx, e in enumerate(list(self.d.elements)):
-            if e["type"] != "text" or e.get("containerId"):
+        for e in list(self.d.elements):
+            if e["type"] != "text" or e.get("containerId") or e["id"] in self._pre:
                 continue
             tx0, ty0 = e["x"], e["y"]
             tx1, ty1 = tx0 + e["width"], ty0 + e["height"]
@@ -1025,13 +1207,18 @@ class Sequence:
             self.d.elements.insert(self.d.elements.index(e), m)
             e["customData"] = {"masked": True}
             _pair(m, e)
-        # frame: right_margin past the last box OR 40px past whatever sticks out
-        # further (notes, side text, blocks), whichever is wider; grows left too
-        x0, x1 = self.x, self._lx(self.names[-1]) + self.box_w / 2 + self.right_margin
-        y1 = bottom + 40
+        # frame: PAD (or right_margin) past the last box, and 40px past whatever
+        # sticks out further (notes, side text, blocks); grows left only if needed
+        last = self.names[-1]
+        x0 = self.x
+        x1 = self._col[last] + (self._box_w(last) / 2 + self.PAD if self.right_margin is None
+                                else self.box_w / 2 + self.right_margin)
+        y1 = bottom + 30
         if ours:
             x0 = min(x0, GRID * math.floor((ours[0] - 30) / GRID))
             x1, y1 = max(x1, ours[2] + 40), max(y1, ours[3] + 40)
+        if self.title:
+            x1 = max(x1, x0 + text_size(self.title, 28)[0] + 80)
         w, h = GRID * math.ceil((x1 - x0) / GRID), GRID * math.ceil((y1 - self.y) / GRID)
         f = self.d.frame(x0, self.y, w, h, self.title, title_align="center")
         # draw the frame first so it sits behind everything
@@ -1127,6 +1314,6 @@ class Library:
         return Box(x, y, bw, bh, None)
 
 
-__all__ = ["Library", "Doc", "Box", "Sequence", "snap", "text_size", "bind_arrow", "group",
+__all__ = ["Library", "Doc", "Box", "Sequence", "out", "snap", "text_size", "bind_arrow", "group",
            "INK", "OK", "ERR", "SECTION", "BLUE", "PURPLE", "MUTED", "GRAY", "HAND", "SANS", "MONO",
            "GRID"]
