@@ -1,0 +1,399 @@
+{
+ "akamai": {
+  "title": "Akamai",
+  "hex": "#0096D6"
+ },
+ "android": {
+  "title": "Android",
+  "hex": "#34A853"
+ },
+ "anthropic": {
+  "title": "Anthropic",
+  "hex": "#191919"
+ },
+ "apacheairflow": {
+  "title": "Apache Airflow",
+  "hex": "#017CEE"
+ },
+ "apachecassandra": {
+  "title": "Apache Cassandra",
+  "hex": "#1287B1"
+ },
+ "apacheflink": {
+  "title": "Apache Flink",
+  "hex": "#E6526F"
+ },
+ "apachekafka": {
+  "title": "Apache Kafka",
+  "hex": "#231F20"
+ },
+ "apachepulsar": {
+  "title": "Apache Pulsar",
+  "hex": "#188FFF"
+ },
+ "apachespark": {
+  "title": "Apache Spark",
+  "hex": "#E25A1C"
+ },
+ "apple": {
+  "title": "Apple",
+  "hex": "#000000"
+ },
+ "argo": {
+  "title": "Argo",
+  "hex": "#EF7B4D"
+ },
+ "auth0": {
+  "title": "Auth0",
+  "hex": "#EB5424"
+ },
+ "aws": {
+  "title": "Amazon Web Services",
+  "hex": null
+ },
+ "clickhouse": {
+  "title": "ClickHouse",
+  "hex": "#FFCC01"
+ },
+ "cloudflare": {
+  "title": "Cloudflare",
+  "hex": "#F38020"
+ },
+ "cockroachlabs": {
+  "title": "Cockroach Labs",
+  "hex": "#6933FF"
+ },
+ "consul": {
+  "title": "Consul",
+  "hex": "#F24C53"
+ },
+ "databricks": {
+  "title": "Databricks",
+  "hex": "#FF3621"
+ },
+ "datadog": {
+  "title": "Datadog",
+  "hex": "#632CA6"
+ },
+ "django": {
+  "title": "Django",
+  "hex": "#092E20"
+ },
+ "docker": {
+  "title": "Docker",
+  "hex": "#6172FF"
+ },
+ "dynamodb": {
+  "title": "Amazon DynamoDB",
+  "hex": null
+ },
+ "elasticsearch": {
+  "title": "Elasticsearch",
+  "hex": "#005571"
+ },
+ "envoyproxy": {
+  "title": "Envoy Proxy",
+  "hex": "#AC6199"
+ },
+ "fastapi": {
+  "title": "FastAPI",
+  "hex": "#009688"
+ },
+ "fastly": {
+  "title": "Fastly",
+  "hex": "#FF282D"
+ },
+ "firebase": {
+  "title": "Firebase",
+  "hex": "#DD2C00"
+ },
+ "firefox": {
+  "title": "Firefox",
+  "hex": "#FF7139"
+ },
+ "github": {
+  "title": "GitHub",
+  "hex": "#181717"
+ },
+ "githubactions": {
+  "title": "GitHub Actions",
+  "hex": "#2088FF"
+ },
+ "gitlab": {
+  "title": "GitLab",
+  "hex": "#FC6D26"
+ },
+ "gmail": {
+  "title": "Gmail",
+  "hex": "#EA4335"
+ },
+ "go": {
+  "title": "Go",
+  "hex": "#00ADD8"
+ },
+ "google": {
+  "title": "Google",
+  "hex": "#4285F4"
+ },
+ "googlebigquery": {
+  "title": "Google BigQuery",
+  "hex": "#669DF6"
+ },
+ "googlechrome": {
+  "title": "Google Chrome",
+  "hex": "#4285F4"
+ },
+ "googlecloud": {
+  "title": "Google Cloud",
+  "hex": "#4285F4"
+ },
+ "googlepubsub": {
+  "title": "Google Pub/Sub",
+  "hex": "#AECBFA"
+ },
+ "grafana": {
+  "title": "Grafana",
+  "hex": "#F46800"
+ },
+ "graphql": {
+  "title": "GraphQL",
+  "hex": "#E10098"
+ },
+ "helm": {
+  "title": "Helm",
+  "hex": "#0F1689"
+ },
+ "influxdb": {
+  "title": "InfluxDB",
+  "hex": "#22ADF6"
+ },
+ "istio": {
+  "title": "Istio",
+  "hex": "#466BB0"
+ },
+ "jaeger": {
+  "title": "Jaeger",
+  "hex": "#66CFE3"
+ },
+ "javascript": {
+  "title": "JavaScript",
+  "hex": "#F7DF1E"
+ },
+ "jenkins": {
+  "title": "Jenkins",
+  "hex": "#D24939"
+ },
+ "json": {
+  "title": "JSON",
+  "hex": "#000000"
+ },
+ "jsonwebtokens": {
+  "title": "JSON Web Tokens",
+  "hex": "#d63aff"
+ },
+ "keycloak": {
+  "title": "Keycloak",
+  "hex": "#4D4D4D"
+ },
+ "kibana": {
+  "title": "Kibana",
+  "hex": "#005571"
+ },
+ "kong": {
+  "title": "Kong",
+  "hex": "#003459"
+ },
+ "kubernetes": {
+  "title": "Kubernetes",
+  "hex": "#326CE5"
+ },
+ "letsencrypt": {
+  "title": "Let's Encrypt",
+  "hex": "#003A70"
+ },
+ "linux": {
+  "title": "Linux",
+  "hex": "#FCC624"
+ },
+ "mariadb": {
+  "title": "MariaDB",
+  "hex": "#003545"
+ },
+ "minio": {
+  "title": "MinIO",
+  "hex": "#C72E49"
+ },
+ "mongodb": {
+  "title": "MongoDB",
+  "hex": "#47A248"
+ },
+ "mqtt": {
+  "title": "MQTT",
+  "hex": "#660066"
+ },
+ "mysql": {
+  "title": "MySQL",
+  "hex": "#4479A1"
+ },
+ "natsdotio": {
+  "title": "NATS.io",
+  "hex": "#27AAE1"
+ },
+ "neo4j": {
+  "title": "Neo4j",
+  "hex": "#4581C3"
+ },
+ "newrelic": {
+  "title": "New Relic",
+  "hex": "#1CE783"
+ },
+ "nextdotjs": {
+  "title": "Next.js",
+  "hex": "#000000"
+ },
+ "nginx": {
+  "title": "NGINX",
+  "hex": "#009639"
+ },
+ "nodedotjs": {
+  "title": "Node.js",
+  "hex": "#5FA04E"
+ },
+ "okta": {
+  "title": "Okta",
+  "hex": "#007DC1"
+ },
+ "openid": {
+  "title": "OpenID",
+  "hex": "#F78C40"
+ },
+ "opentelemetry": {
+  "title": "OpenTelemetry",
+  "hex": "#000000",
+  "aka": [
+   "OTel"
+  ]
+ },
+ "pagerduty": {
+  "title": "PagerDuty",
+  "hex": "#06AC38"
+ },
+ "paypal": {
+  "title": "PayPal",
+  "hex": "#002991"
+ },
+ "postgresql": {
+  "title": "PostgreSQL",
+  "hex": "#4169E1"
+ },
+ "prometheus": {
+  "title": "Prometheus",
+  "hex": "#E6522C"
+ },
+ "python": {
+  "title": "Python",
+  "hex": "#3776AB"
+ },
+ "rabbitmq": {
+  "title": "RabbitMQ",
+  "hex": "#FF6600"
+ },
+ "react": {
+  "title": "React",
+  "hex": "#61DAFB"
+ },
+ "redis": {
+  "title": "Redis",
+  "hex": "#FF4438"
+ },
+ "rust": {
+  "title": "Rust",
+  "hex": "#000000"
+ },
+ "safari": {
+  "title": "Safari",
+  "hex": "#0FB5EE"
+ },
+ "sentry": {
+  "title": "Sentry",
+  "hex": "#362D59"
+ },
+ "snowflake": {
+  "title": "Snowflake",
+  "hex": "#29B5E8"
+ },
+ "socketdotio": {
+  "title": "Socket.io",
+  "hex": "#010101"
+ },
+ "spring": {
+  "title": "Spring",
+  "hex": "#6DB33F"
+ },
+ "sqlite": {
+  "title": "SQLite",
+  "hex": "#003B57"
+ },
+ "stripe": {
+  "title": "Stripe",
+  "hex": "#635BFF"
+ },
+ "supabase": {
+  "title": "Supabase",
+  "hex": "#3FCF8E"
+ },
+ "swagger": {
+  "title": "Swagger",
+  "hex": "#85EA2D"
+ },
+ "terraform": {
+  "title": "Terraform",
+  "hex": "#844FBA"
+ },
+ "traefikproxy": {
+  "title": "Traefik Proxy",
+  "hex": "#24A1C1"
+ },
+ "typescript": {
+  "title": "TypeScript",
+  "hex": "#3178C6"
+ },
+ "vault": {
+  "title": "Vault",
+  "hex": "#FFEC6E"
+ },
+ "vercel": {
+  "title": "Vercel",
+  "hex": "#000000"
+ },
+ "webassembly": {
+  "title": "WebAssembly",
+  "hex": "#654FF0",
+  "aka": [
+   "Wasm"
+  ]
+ },
+ "webrtc": {
+  "title": "WebRTC",
+  "hex": "#333333"
+ },
+ "openjdk": {
+  "title": "OpenJDK (Java)",
+  "hex": "#437291",
+  "aka": [
+   "java",
+   "jdk",
+   "jvm"
+  ]
+ },
+ "dotnet": {
+  "title": ".NET (C#)",
+  "hex": "#512BD4",
+  "aka": [
+   "c#",
+   "csharp",
+   ".net",
+   "dotnet"
+  ]
+ }
+}

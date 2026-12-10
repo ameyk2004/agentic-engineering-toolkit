@@ -1,0 +1,7 @@
+# built by scripts/setup.sh
+.renderer/
+__pycache__/
+*.pyc
+# build outputs of the example scripts (keep .py + .png only)
+references/examples/*.excalidraw
+.DS_Store
