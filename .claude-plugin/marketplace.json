@@ -1,0 +1,14 @@
+{
+  "name": "agentic-engineering-toolkit",
+  "owner": {
+    "name": "ameyk2004"
+  },
+  "description": "Agent Skills for Claude Code: engineer-led design discussions and visual system diagrams.",
+  "plugins": [
+    {
+      "name": "engineering",
+      "source": "./",
+      "description": "engineering:design-discussion designs a feature with you and ends in a spec. engineering:visualize draws flows and architecture as editable Excalidraw boards."
+    }
+  ]
+}
