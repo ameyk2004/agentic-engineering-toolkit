@@ -1,7 +1,7 @@
 {
   "name": "engineering",
   "version": "0.2.0",
-  "description": "Agent Skills for Claude Code that keep the engineer in charge: design a feature yourself with AI that asks and reviews, then draw flows and architecture as editable Excalidraw boards.",
+  "description": "Agent Skills for Claude Code that keep the engineer in charge: design a feature yourself with AI that asks and reviews, turn the design into a plan of logical commits that agents build, review the built code commit by commit together, and draw flows and architecture as editable Excalidraw boards.",
   "author": {
     "name": "ameyk2004"
   }
