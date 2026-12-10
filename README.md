@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Agentic Engineering Toolkit" width="100%">
+  <img src=".github/images/banner.png" alt="Agentic Engineering Toolkit" width="100%">
 </p>
 
 # Agentic Engineering Toolkit
@@ -13,7 +13,7 @@ AI can now plan, write and review a whole feature. Hand it all three phases and 
 This toolkit keeps you in all three phases, with the right split of work between you and the AI:
 
 <p align="center">
-  <img src="assets/hld-three-phases.png" alt="Three phases: Plan led by you, Build led by AI, Review by you and AI together" width="100%">
+  <img src=".github/images/hld-three-phases.png" alt="Three phases: Plan led by you, Build led by AI, Review by you and AI together" width="100%">
 </p>
 
 ## The three skills
@@ -33,10 +33,10 @@ A typical run:
 ```
 
 <p align="center">
-  <img src="assets/workflow-handoff.png" alt="What each skill hands to the next: design spec, plan of commits, branch, verdict" width="100%">
+  <img src=".github/images/workflow-handoff.png" alt="What each skill hands to the next: design spec, plan of commits, branch, verdict" width="100%">
 </p>
 
-## <img src="assets/excalidraw-logo.svg" alt="Excalidraw" height="30" align="center"> `/engineering:visualize`: real Excalidraw diagrams from your code
+## <img src=".github/images/excalidraw-logo.svg" alt="Excalidraw" height="30" align="center"> `/engineering:visualize`: real Excalidraw diagrams from your code
 
 Ask for a diagram of any flow, request path or architecture and get an editable **Excalidraw** board (`.excalidraw` plus a PNG), drawn from the code in your repo. Open it on [excalidraw.com](https://excalidraw.com), move a box, and the arrows follow. It works in every phase: map the current code while planning, sketch a system design, or explain a commit during review.
 
