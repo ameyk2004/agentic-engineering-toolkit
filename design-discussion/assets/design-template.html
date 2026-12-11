@@ -4,169 +4,292 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in with Google — Design</title>
-<meta name="claude:search" content="A feature design document for adding Sign in with Google to a web backend. It shows the problem, how the code works today, an overview flow then one diagram per flow, scenario walkthroughs, a detailed code design with interfaces, data model and errors, the standards followed, risks, a commit-by-commit build plan, a test plan written as verify steps, and a log of design versions and decisions. Laid out like a ruled engineering spec sheet on a stone ground with a brick accent.">
+<meta name="claude:search" content="A feature design document for adding Sign in with Google to a web backend: problem, current code, flow diagrams, scenarios, code design, standards, risks, build plan, test plan and design log. Laid out like a spec sheet on a stone desk, with a section index down the left side.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: an engineering design spec, calm and exact
-   IDEA a ruled spec sheet from a planning office: one sheet, fixed sections, decisions logged at the end
-   PICTURE the overall request flow, then one diagram per flow; security checks marked in brick
-   COLOUR stone ground, black ink, white panels, brick for new or critical; night #171513
-   TYPE Schibsted Grotesk 800 for titles, Schibsted Grotesk for text
-   LAYOUT title + summary + facts across the top; sections stack full width, diagrams full width, tables ruled */
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141312,#ece8e2);--panel:light-dark(#ffffff,#211e1b);--line:light-dark(#cdc7be,#3b3631);--soft:light-dark(#5b564f,#a59e94);--accent:light-dark(#c8371e,#ec6a4f);--tint:light-dark(#f6e3de,#3a1f19);--ok:light-dark(#2f6b3a,#7fc28b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE work: an engineering spec, calm and exact
+   IDEA a spec sheet on a desk, with a binder index down its left side
+   PICTURE the flow diagrams inside each section; brick marks what is new or critical
+   COLOUR stone desk, white sheet, black ink, brick accent, green for done; night: dark desk, charcoal sheet
+   TYPE Schibsted Grotesk 800 for titles, 400 and 500 for text
+   LAYOUT wide: index sidebar left, one sheet right (text 42rem, diagrams and tables the sheet's full width); narrow: one-line index bar on top */
+:root{color-scheme:light dark}
+:root{--bg:light-dark(#e6e2dc,#100f0e)}
+:root{--panel:light-dark(#ffffff,#1b1917)}
+:root{--ink:light-dark(#1a1816,#ece8e2)}
+:root{--soft:light-dark(#5f5a53,#a39c92)}
+:root{--line:light-dark(#ddd7ce,#36312c)}
+:root{--fill:light-dark(#f5f3ef,#24211e)}
+:root{--accent:light-dark(#c2361d,#ef6f54)}
+:root{--tint:light-dark(#f9e8e3,#3b211b)}
+:root{--ok:light-dark(#2d6a39,#82c58e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
-.wrap{max-width:1120px;margin:0 auto}
-h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
-h2{font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
-h3{font-size:17px;margin:0 0 6px}
-p{margin:0 0 12px;max-width:72ch}
-ul,ol{margin:0;padding-left:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* shell: index + sheet */
+.shell{display:grid;grid-template-columns:minmax(0,1fr);max-width:1300px;margin:0 auto;padding:0 max(2vw,16px) 64px}
+.toc{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;padding:10px 0;margin-bottom:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toc-head{display:flex;flex:none;align-items:center}
+.toc-head>b,.toc-head .kind,.toc-head .bar{display:none}
+.toc-st{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);white-space:nowrap}
+.toc ol{display:flex;gap:2px;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.toc li{flex:none}
+.toc a{display:block;padding:4px 10px;border-radius:4px;font-size:14px;color:var(--soft);text-decoration:none;white-space:nowrap}
+.toc a:hover{color:var(--ink)}
+.toc a.on{color:var(--ink);background:var(--panel);font-weight:700}
+.toc .pending a{opacity:.55}
+.toc .box a::before{content:"";display:inline-grid;place-items:center;width:13px;height:13px;margin-right:8px;border:1.5px solid var(--soft);border-radius:3px;font-size:10px;font-weight:800;line-height:1;vertical-align:-1px}
+.toc .current a::before{border-color:var(--accent)}
+.toc .done a::before{content:"✓";background:var(--ok);border-color:var(--ok);color:var(--panel)}
+.bar{gap:3px;margin-top:12px}
+.bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.bar i.on{background:var(--ink)}
+.paper{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:clamp(20px,5vw,64px)}
+@media(min-width:1100px){
+.shell{grid-template-columns:220px minmax(0,1000px);column-gap:48px;justify-content:center;align-items:start}
+.toc{display:block;height:100vh;overflow-y:auto;margin:0;padding:40px 0 32px;border:0}
+.toc-head{display:block;margin-bottom:12px;padding:0 0 18px 12px;border-bottom:1px solid var(--line)}
+.toc-head>b{display:block;font-size:16px;line-height:1.3}
+.toc-head .kind{display:block;margin:2px 0 12px;font-size:14px;color:var(--soft)}
+.toc-head .bar{display:flex}
+.toc ol{display:block;overflow:visible}
+.toc a{padding:5px 12px;border-left:2px solid transparent;border-radius:0}
+.toc a.on{background:none;border-left-color:var(--accent)}
+.toc .child a{padding-left:24px;font-size:14px}
+.paper{margin-top:40px}
+html{scroll-padding-top:24px}
+}
+@media(max-width:700px){
+.shell{padding:0}
+.toc{padding-inline:16px;margin:0}
+.paper{border-radius:0;border-inline:0}
+}
+
+/* type */
+h1{font-weight:800;font-size:clamp(28px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 8px}
+h2 .id{color:var(--soft);margin-right:6px}
+h3{font-size:18px;font-weight:700;line-height:1.3;margin:36px 0 10px}
+h4{font-size:15px;font-weight:700;line-height:1.35;margin:20px 0 6px}
+p,ul,ol{max-width:42rem}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:22px}
 li{margin-bottom:4px}
-.lead{font-size:19px;max-width:64ch}
-.sample{font-size:13px;color:var(--soft);margin-bottom:18px}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
-.facts div{background:var(--panel);padding:10px 14px}
-.facts b{display:block;font-size:13px;color:var(--soft);font-weight:500}
-.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--ok);color:var(--panel);font-weight:700;font-size:14px}
-.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.steps span{font-size:13px;padding:2px 8px;border:1px solid var(--line);border-radius:4px}
-.steps .done{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-nav.scroll{display:flex;gap:18px;padding:12px max(5vw,16px);border-block:1px solid var(--line);background:var(--panel);overflow-x:auto;white-space:nowrap}
-nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
-nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--accent);text-decoration:underline}
-@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
-section{border-top:1px solid var(--line)}
-.sec-head{margin-bottom:18px}
-.kicker{display:block;font-size:14px;color:var(--accent);font-weight:700;margin-bottom:4px}
-.sub{margin:34px 0 12px;padding-top:22px;border-top:1px dashed var(--line)}
-.sub h3{font-size:20px;font-weight:800}
-.panel{background:var(--panel);border:1px solid var(--line);padding:18px 20px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
-.mt{margin-top:18px}
-figure{margin:0}
-figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:84ch}
-.diagram{background:var(--panel);border:1px solid var(--line);padding:14px;overflow-x:auto}
-.diagram svg{display:block;width:100%;height:auto;color:var(--ink)}
-svg text{font:12.5px "Schibsted Grotesk",system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+li::marker{color:var(--soft)}
+.summary{font-size:18px;line-height:1.55;margin:0 0 24px}
+.point{font-size:18px;line-height:1.5;margin:0 0 24px}
+.note{font-size:14px;color:var(--soft)}
+.sample{font-size:13px;color:var(--soft);margin-bottom:16px}
+
+/* header and sections */
+.doc-head{padding-bottom:28px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,11rem));gap:12px 24px;margin:0;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.meta dt{font-size:13px;color:var(--soft)}
+.meta dd{margin:2px 0 0;font-weight:500}
+section{margin-top:12px;padding-top:40px;border-top:1px solid var(--line)}
+section+section{margin-top:52px}
+section.pending h2{font-size:20px;color:var(--soft)}
+section.pending .point{font-size:15px;color:var(--soft);margin:0}
+section.pending+section.pending{margin-top:24px;padding-top:24px}
+
+/* blocks */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 40px}
+.cols>div>h4:first-child{margin-top:0}
+.callout{max-width:42rem;margin:20px 0;padding:16px 20px;background:var(--fill);border-radius:6px}
+.callout.warn{background:var(--tint)}
+.callout>h4:first-child{margin-top:0}
+.callout>:last-child{margin-bottom:0}
+figure{margin:24px 0}
+.diagram{padding:20px;background:var(--fill);border-radius:6px;overflow-x:auto}
+.diagram svg{display:block;max-width:100%;height:auto;margin:0 auto;color:var(--ink)}
+figcaption{max-width:42rem;margin-top:10px;font-size:14px;color:var(--soft)}
+svg text{font:12.5px "Schibsted Grotesk",system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--fill);stroke-width:4px}
 svg .hd{font-weight:700;font-size:13px;stroke:none}
 svg .in{stroke:none}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);font-size:15px}
-th{text-align:left;font-size:13px;font-weight:700;color:var(--soft);padding:9px 12px;border-bottom:2px solid var(--ink)}
-td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
-pre{margin:0;background:var(--panel);border:1px solid var(--line);padding:14px 16px;overflow-x:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+svg .dim{opacity:.35}
+.scroll{margin:16px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{padding:8px 16px 8px 0;border-bottom:1.5px solid var(--ink);text-align:left;vertical-align:bottom;font-size:13px;font-weight:700;color:var(--soft)}
+td{padding:10px 16px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+code{padding:1px 4px;background:var(--fill);border-radius:3px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+td code{overflow-wrap:break-word}
+pre{margin:16px 0;padding:16px 18px;background:var(--fill);border-radius:6px;overflow-x:auto;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre code{padding:0;background:none}
 pre .c{color:var(--soft)}
 pre .h{color:var(--accent);font-weight:700}
 .m{white-space:nowrap;font-weight:700}
-.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:3px;white-space:nowrap}
+.tag{display:inline-block;padding:0 8px;border:1.5px solid transparent;border-radius:4px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:nowrap;vertical-align:1px}
 .t-new{background:var(--accent);color:var(--panel)}
-.t-ext{border:1.5px solid var(--accent);color:var(--accent)}
-.t-reuse{border:1.5px solid var(--soft);color:var(--soft)}
+.t-ext{border-color:var(--accent);color:var(--accent)}
+.t-reuse{border-color:var(--line);color:var(--soft)}
 .t-ok{background:var(--ok);color:var(--panel)}
-.t-verify{border:1.5px dashed var(--accent);color:var(--accent)}
-.layers{display:grid}
-.layer{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
-.layer+.layer{border-top:0}
+.t-verify{border-color:var(--accent);border-style:dashed;color:var(--accent)}
+
+/* layer stack */
+.layers{display:grid;gap:0;margin:16px 0}
+.layer{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:center;padding:12px 14px;background:var(--fill);border-radius:6px}
 .layer>b{font-size:14px}
+.arrow{padding:4px 0 4px 10.4em;font-size:13px;color:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--line);padding:5px 10px;font-size:14px;background:var(--bg)}
-.chip.new{border:2px solid var(--accent);background:var(--tint)}
+.chip{padding:5px 10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;font-size:14px}
+.chip small{display:block;font-size:13px;color:var(--soft)}
+.chip.new{background:var(--tint);border:2px solid var(--accent)}
 .chip.ext{border:2px dashed var(--accent)}
-.chip.dim{opacity:.55}
-.chip small{display:block;color:var(--soft);font-size:13px}
-.arrow{font-size:13px;color:var(--soft);padding:2px 0 2px 10.4em}
-.chain code{white-space:normal}
-.scen,.tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
-.scen h3,.tcard h3{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.scen .end{margin:8px 0 0;font-weight:700}
-.tcard p{margin:0}
-.tcard .id{font-weight:800;color:var(--accent)}
-.risk{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.risk:last-child{border-bottom:0}
-.waves{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-.wave{background:var(--panel);border:1px solid var(--line);padding:8px 12px;font-size:14px}
-.wave b{color:var(--accent)}
-.vers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0;border:1px solid var(--line)}
-.ver{background:var(--panel);padding:16px 18px;border-right:1px solid var(--line)}
-.ver:last-child{border-right:0;background:var(--tint)}
-.ver h3 span{color:var(--accent)}
-.ver .who{font-size:13px;color:var(--soft);margin-bottom:8px}
-.note{font-size:14px;color:var(--soft)}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);font-weight:700;color:var(--soft)}.stack td:empty{display:none}.layer{grid-template-columns:minmax(0,1fr)}.arrow{padding-left:10px}.risk{grid-template-columns:minmax(0,1fr)}.ver{border-right:0;border-bottom:1px solid var(--line)}}
+.chip.dim{opacity:.5}
+
+/* rows: scenarios, tests */
+.rows{margin:16px 0;border-top:1.5px solid var(--ink)}
+.row{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.row>.id{font-weight:800;color:var(--soft)}
+.row h4{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 4px;font-size:16px}
+.row p,.row ol{margin:0 0 6px}
+.row .end{font-weight:700;margin:0}
+
+/* build waves, design versions */
+.waves{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.wave{padding:6px 12px;background:var(--fill);border-radius:6px;font-size:14px}
+.wave b{margin-right:6px}
+.vers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:16px 0;border-top:1.5px solid var(--ink)}
+.ver{padding:14px 20px 0 0}
+.ver+.ver{padding-left:20px;border-left:1px solid var(--line)}
+.ver h4{margin:0}
+.ver h4 span{margin-right:6px;color:var(--accent)}
+.ver .who{margin-bottom:8px;font-size:13px;color:var(--soft)}
+.ver ul{font-size:15px}
+
+/* review: a heading with its checkbox */
+.h2row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.h2row h2{margin:0}
+.check{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 9px;border:1.5px solid var(--line);border-radius:6px;font-size:14px;font-weight:700;color:var(--soft);cursor:pointer;user-select:none;white-space:nowrap}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
+.check:has(input:checked){border-color:var(--ok);color:var(--ok)}
+
+@media(max-width:600px){
+table{font-size:14px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}
+.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:13px;font-weight:700;color:var(--soft)}
+.stack td:empty{display:none}
+.diagram svg{max-width:none}
+.layer{grid-template-columns:minmax(0,1fr)}
+.arrow{padding-left:14px}
+.row{grid-template-columns:minmax(0,1fr)}
+.ver+.ver{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+}
+@media print{.toc{display:none}.shell{display:block}.paper{border:0}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',()=>{
+ const nav=document.querySelector('nav.toc'),main=document.querySelector('main.paper');
+ if(!nav||!main)return;
+ const st=main.querySelector('.meta .tag'),pr=main.querySelector('.meta [data-steps]');
+ let head='<div class="toc-head"><b>'+esc(main.querySelector('h1')?.textContent||'')+'</b><span class="kind">'+esc(main.dataset.kind||'')+'</span><div class="toc-st">'+(st?st.outerHTML:'')+(pr?'<span>'+esc(pr.textContent)+'</span>':'')+'</div>';
+ if(pr){const n=+pr.dataset.steps||0,d=+pr.dataset.step||0;head+='<div class="bar">'+Array.from({length:n},(_,i)=>'<i'+(i<d?' class="on"':'')+'></i>').join('')+'</div>'}
+ const secs=[...main.querySelectorAll('section[id]')];
+ const items=secs.map(s=>{const c=['child','pending','done','current'].filter(k=>s.classList.contains(k)).join(' ');return '<li class="'+c+'"><a href="#'+esc(s.id)+'">'+esc(s.dataset.toc||s.querySelector('h2')?.textContent||s.id)+'</a></li>'}).join('');
+ nav.innerHTML=head+'</div><ol>'+items+'</ol>';
+ const links=[...nav.querySelectorAll('ol a')],ol=nav.querySelector('ol');
+ let tick=0;
+ const spy=()=>{tick=0;let k=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=120)k=i});links.forEach((a,i)=>a.classList.toggle('on',i===k));const a=links[k];if(a&&ol.scrollWidth>ol.clientWidth)ol.scrollLeft=a.offsetLeft-ol.offsetLeft-40};
+ addEventListener('scroll',()=>{if(!tick){tick=1;requestAnimationFrame(spy)}},{passive:true});
+ spy();
+ const boxes=[...main.querySelectorAll('input[data-review]')];
+ let store=null;try{store=localStorage}catch(e){}
+ const key=b=>'review:'+document.title+':'+b.dataset.review;
+ const sync=()=>{
+  boxes.forEach(b=>{const s=b.closest('section[id]'),a=s&&nav.querySelector('a[href="#'+s.id+'"]');if(a){a.parentElement.classList.add('box');a.parentElement.classList.toggle('done',b.checked)}});
+  if(!boxes.length||!pr)return;
+  const n=boxes.filter(b=>b.checked).length;
+  pr.dataset.step=n;pr.dataset.steps=boxes.length;pr.textContent=n+' of '+boxes.length+' reviewed';
+  const lab=nav.querySelector('.toc-st span:last-child');if(lab)lab.textContent=pr.textContent;
+  const bar=nav.querySelector('.bar');if(bar)bar.innerHTML=boxes.map((b,i)=>'<i'+(i<n?' class="on"':'')+'></i>').join('');
+ };
+ let col=null;
+ boxes.forEach(b=>{let v=null;try{v=store&&store.getItem(key(b))}catch(e){}if(v!==null)b.checked=v==='1';
+  b.addEventListener('change',()=>{b.dataset.touched='1';try{store&&store.setItem(key(b),b.checked?'1':'0')}catch(e){}
+   if(col){const done=b.checked;b._w=(b._w||Promise.resolve()).then(()=>col.doc(b.dataset.review).set({done})).catch(()=>{})}
+   sync()})});
+ sync();
+ const use=boxes.length&&window.claude&&window.claude.use;
+ if(use)Promise.resolve(window.claude.use('db')).then(db=>{if(!db)return;col=db.collection('reviewed');return col.get().then(snap=>{
+  for(const d of snap.docs){const b=boxes.find(x=>x.dataset.review===d.id),v=d.data();if(b&&v&&typeof v.done==='boolean'&&!b.dataset.touched)b.checked=v.done}
+  sync()})}).catch(()=>{});
+ document.documentElement.dataset.ready='1';
+});
+}</script>
 </head>
 <body>
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="paper" data-kind="Design spec">
 
 <!-- 0 HEADER -->
-<header class="band">
- <div class="wrap">
-  <p class="sample">Sample design with a dummy feature, made to show the format of a design-discussion artifact.</p>
-  <h1>Sign in with Google — Design</h1>
-  <p class="lead">Users can sign in with their Google account. We use the OAuth 2.0 code flow with PKCE, our server verifies Google's ID token with Google's own library, and then we issue our own tokens with the helper we already have. Email + password login keeps working as it does today.</p>
-  <div class="facts">
-   <div><b>Status</b><span class="pill">Final</span></div>
-   <div><b>Repo</b>sample-api</div>
-   <div><b>Last updated</b>10 Dec 2026</div>
-   <div><b>Decided by</b>You</div>
-   <div><b>Discussion</b><div class="steps"><span class="done">Problem</span><span class="done">Current</span><span class="done">System</span><span class="done">Code</span><span class="done">Spec</span></div></div>
-  </div>
- </div>
+<header class="doc-head">
+ <p class="sample">Sample design for a dummy feature, made to show the format of a design page.</p>
+ <h1>Sign in with Google</h1>
+ <p class="summary">Users can sign in with their Google account. We use the OAuth 2.0 code flow with PKCE, our server checks Google's ID token with Google's own library, and then we issue our own tokens with the helper we already have. Email and password login keeps working as it does today.</p>
+ <dl class="meta">
+  <div><dt>Status</dt><dd><span class="tag t-ok">Final</span></dd></div>
+  <div><dt>Progress</dt><dd data-step="5" data-steps="5">Step 5 of 5</dd></div>
+  <div><dt>Repo</dt><dd>sample-api</dd></div>
+  <div><dt>Last updated</dt><dd>10 Dec 2026</dd></div>
+ </dl>
 </header>
 
-<nav class="scroll" aria-label="Sections">
- <a href="#problem">Problem</a><a href="#current">Current picture</a><a href="#design">Proposed design</a><a href="#scenarios">Scenarios</a><a href="#code">Code design</a><a href="#standards">Standards</a><a href="#risks">Risks</a><a href="#build">Build plan</a><a href="#tests">Test plan</a><a href="#log">Design log</a>
-</nav>
-
 <!-- 1 PROBLEM -->
-<section id="problem" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Problem</span><h2>Let people sign in with Google instead of a new password</h2></div>
+<section id="problem">
+ <h2>Problem</h2>
+ <p class="point">Let people sign in with Google instead of making a new password.</p>
+ <p>About a third of sign-ups drop off at the password step. Users should be able to sign in with an existing Google account. If a user already has an account with the same verified email, both ways of signing in should lead to the same account.</p>
  <div class="cols">
-  <div class="panel"><h3>Agreed problem</h3><p>About a third of sign-ups drop off at the password step. Users should be able to sign in with an existing Google account. If a user already has an account with the same verified email, both ways of signing in should lead to the same account.</p></div>
-  <div class="panel"><h3>In scope</h3><ul><li>Sign in and sign up with Google on the web app</li><li>Linking to an existing account by verified email</li><li>Same access + refresh tokens as today</li></ul></div>
-  <div class="panel"><h3>Out of scope</h3><ul><li>Other providers (Apple, GitHub)</li><li>Mobile app sign-in</li><li>Unlinking Google from an account</li></ul></div>
+  <div><h4>In scope</h4><ul><li>Sign in and sign up with Google on the web app</li><li>Linking to an existing account by verified email</li><li>The same access and refresh tokens as today</li></ul></div>
+  <div><h4>Out of scope</h4><ul><li>Other providers, such as Apple or GitHub</li><li>Mobile app sign-in</li><li>Unlinking Google from an account</li></ul></div>
  </div>
-</div></section>
+</section>
 
 <!-- 2 CURRENT PICTURE -->
-<section id="current" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Current picture</span><h2>Today, login is email + password only, through four layers</h2></div>
+<section id="current">
+ <h2>Current picture</h2>
+ <p class="point">Today, login is email and password only, through four layers.</p>
  <div class="layers" aria-label="Current layers">
   <div class="layer"><b>API handlers</b><div class="chips"><span class="chip">routes/auth.py<small>login, refresh</small></span><span class="chip">routes/users.py<small>/users/me</small></span></div></div>
   <div class="arrow">↓ calls</div>
   <div class="layer"><b>Services</b><div class="chips"><span class="chip">services/auth_service.py<small>checks password, issues tokens</small></span></div></div>
-  <div class="arrow">↓ reads / writes</div>
+  <div class="arrow">↓ reads and writes</div>
   <div class="layer"><b>Data</b><div class="chips"><span class="chip">repositories/user_repo.py<small>users table</small></span></div></div>
-  <div class="arrow">uses ↓</div>
-  <div class="layer"><b>Helpers</b><div class="chips"><span class="chip">utils/jwt.py<small>sign + check our tokens</small></span><span class="chip">utils/http_client.py<small>outgoing HTTP, timeouts</small></span><span class="chip">utils/cookies.py<small>encrypted cookies</small></span><span class="chip">config/settings.py</span></div></div>
+  <div class="arrow">↓ uses</div>
+  <div class="layer"><b>Helpers</b><div class="chips"><span class="chip">utils/jwt.py<small>sign and check our tokens</small></span><span class="chip">utils/http_client.py<small>outgoing HTTP, timeouts</small></span><span class="chip">utils/cookies.py<small>encrypted cookies</small></span><span class="chip">config/settings.py</span></div></div>
  </div>
- <h3 style="margin-top:24px">APIs involved</h3>
+ <h3>APIs involved</h3>
  <div class="scroll"><table class="stack">
   <thead><tr><th>Method</th><th>Path</th><th>What it does</th><th>File</th></tr></thead>
   <tbody>
-   <tr><td class="m">POST</td><td><code>/auth/login</code></td><td>Email + password → access token, refresh token in a cookie</td><td><code>routes/auth.py</code></td></tr>
-   <tr><td class="m">POST</td><td><code>/auth/refresh</code></td><td>Refresh cookie → new access token</td><td><code>routes/auth.py</code></td></tr>
+   <tr><td class="m">POST</td><td><code>/auth/login</code></td><td>Email and password in, access token out, refresh token in a cookie</td><td><code>routes/auth.py</code></td></tr>
+   <tr><td class="m">POST</td><td><code>/auth/refresh</code></td><td>Refresh cookie in, new access token out</td><td><code>routes/auth.py</code></td></tr>
    <tr><td class="m">GET</td><td><code>/users/me</code></td><td>Returns the signed-in user</td><td><code>routes/users.py</code></td></tr>
   </tbody>
  </table></div>
-</div></section>
+</section>
 
 <!-- 3 PROPOSED DESIGN -->
-<section id="design" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Proposed design</span><h2>One sign-in journey, built from four flows: start, checks, account match, our tokens</h2></div>
- <p>The overview shows the whole journey. Each flow below then zooms into one part: what happens, and what can go wrong. Only flows A to D are our code. Steps 3 and 4 happen on Google's side.</p>
-
+<section id="design">
+ <h2>Proposed design</h2>
+ <p class="point">One sign-in journey, built from four flows: start, checks, account match, our tokens.</p>
+ <p>The overview shows the whole journey. Each flow below zooms into one part: what happens, and what can go wrong. Only flows A to D are our code. Steps 3 and 4 happen on Google's side.</p>
  <figure>
   <div class="diagram">
-   <svg viewBox="0 0 880 412" style="min-width:680px" role="img" aria-label="Overview sequence: start at our API, sign in at Google, callback with checks, find or link the user, return our tokens. Steps are grouped into flows A to D.">
+   <svg viewBox="0 0 880 412" width="880" role="img" aria-label="Overview sequence: start at our API, sign in at Google, callback with checks, find or link the user, return our tokens. Steps are grouped into flows A to D.">
     <defs>
      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
      <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker>
@@ -202,14 +325,13 @@ pre .h{color:var(--accent);font-weight:700}
     <text x="790" y="382" font-weight="700">D Tokens</text>
    </svg>
   </div>
-  <figcaption>Overview. Brick arrows are the security checks. The brackets on the right show which flow each step belongs to; each flow is drawn on its own below.</figcaption>
+  <figcaption>Overview. Brick arrows are the security checks. The brackets on the right show which flow each step belongs to.</figcaption>
  </figure>
 
- <!-- Flow A -->
- <div class="sub"><span class="kicker">Flow A</span><h3>Start sign-in: prepare the secrets, then send the user to Google</h3></div>
+ <h3>Flow A: start sign-in</h3>
  <figure>
   <div class="diagram">
-   <svg viewBox="0 0 680 252" style="min-width:560px" role="img" aria-label="Flow A: the browser calls start, our API creates state, nonce and PKCE values, stores them in an encrypted cookie, and redirects the browser to Google's authorize URL.">
+   <svg viewBox="0 0 680 252" width="680" role="img" aria-label="Flow A: the browser calls start, our API creates state, nonce and PKCE values, stores them in an encrypted cookie, and redirects the browser to Google's authorize URL.">
     <defs><marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
     <g fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 4"><line x1="90" y1="52" x2="90" y2="244"/><line x1="340" y1="52" x2="340" y2="244"/><line x1="590" y1="52" x2="590" y2="244"/></g>
     <rect x="30" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="90" y="39" text-anchor="middle">Browser</text>
@@ -225,16 +347,15 @@ pre .h{color:var(--accent);font-weight:700}
    </svg>
   </div>
  </figure>
- <div class="cols mt">
-  <div class="panel"><h3>What happens</h3><p>Our API makes three random values: <code>state</code> (proves the callback is for this browser), <code>nonce</code> (ties the ID token to this attempt) and a PKCE <code>verifier</code> (proves the code is used by us). They go into one encrypted, HttpOnly cookie that lives for 10 minutes. Google receives <code>state</code>, <code>nonce</code> and the SHA-256 <code>challenge</code>, never the verifier itself.</p></div>
-  <div class="panel"><h3>What can go wrong</h3><ul><li>User never comes back: the cookie expires after 10 minutes, so nothing is left behind.</li><li>User starts twice in two tabs: the newer cookie wins, and the older tab's callback fails the state check with a clear "try again".</li></ul></div>
- </div>
+ <h4>What happens</h4>
+ <p>Our API makes three random values: <code>state</code> (proves the callback is for this browser), <code>nonce</code> (ties the ID token to this attempt) and a PKCE <code>verifier</code> (proves the code is used by us). They go into one encrypted, HttpOnly cookie that lives for 10 minutes. Google receives <code>state</code>, <code>nonce</code> and the SHA-256 <code>challenge</code>, never the verifier itself.</p>
+ <h4>What can go wrong</h4>
+ <ul><li>The user never comes back: the cookie expires after 10 minutes, so nothing is left behind.</li><li>The user starts twice in two tabs: the newer cookie wins, and the older tab's callback fails the state check with a clear "try again".</li></ul>
 
- <!-- Flow B -->
- <div class="sub"><span class="kicker">Flow B</span><h3>Callback and checks: four gates, and every one must pass</h3></div>
+ <h3>Flow B: callback and checks</h3>
  <figure>
   <div class="diagram">
-   <svg viewBox="0 0 920 214" style="min-width:760px" role="img" aria-label="Flow B: the callback passes four gates in order: state matches cookie, code exchange with verifier, ID token signature, then iss aud exp nonce. Any failure goes to reject.">
+   <svg viewBox="0 0 920 214" width="920" role="img" aria-label="Flow B: the callback passes four gates in order: state matches cookie, code exchange with verifier, ID token signature, then iss aud exp nonce. Any failure goes to reject.">
     <defs><marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="arBa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
     <g stroke="currentColor" fill="var(--panel)">
      <rect x="10" y="30" width="130" height="62"/><rect x="162" y="30" width="130" height="62"/><rect x="314" y="30" width="130" height="62"/><rect x="466" y="30" width="130" height="62"/><rect x="618" y="30" width="130" height="62"/>
@@ -254,16 +375,15 @@ pre .h{color:var(--accent);font-weight:700}
    </svg>
   </div>
  </figure>
- <div class="cols mt">
-  <div class="panel"><h3>What happens</h3><p>Order matters. <b>Gate 1</b> runs before we contact Google, so a forged link costs us nothing. <b>Gate 2</b> sends the code, our client secret and the PKCE verifier to Google's token endpoint through our existing HTTP helper (5 s timeout, one retry). <b>Gates 3 and 4</b> are done by Google's <code>google-auth</code> library, which fetches and caches Google's public keys and checks signature, <code>iss</code>, <code>aud</code> and <code>exp</code>. We then compare <code>nonce</code> with the cookie ourselves.</p></div>
-  <div class="panel"><h3>What can go wrong</h3><ul><li>Forged or replayed callback: stopped at gate 1.</li><li>Stolen code used by someone else: stopped at gate 2, because they don't have the verifier.</li><li>Token meant for another app (<code>aud</code>) or replayed (<code>nonce</code>): stopped at gate 4.</li><li>Google slow or down: gate 2 times out and the user is told to try again.</li></ul></div>
- </div>
+ <h4>What happens</h4>
+ <p>Order matters. <b>Gate 1</b> runs before we contact Google, so a forged link costs us nothing. <b>Gate 2</b> sends the code, our client secret and the PKCE verifier to Google's token endpoint through our existing HTTP helper (5 s timeout, one retry). <b>Gates 3 and 4</b> are done by Google's <code>google-auth</code> library, which fetches and caches Google's public keys and checks signature, <code>iss</code>, <code>aud</code> and <code>exp</code>. We then compare <code>nonce</code> with the cookie ourselves.</p>
+ <h4>What can go wrong</h4>
+ <ul><li>Forged or replayed callback: stopped at gate 1.</li><li>Stolen code used by someone else: stopped at gate 2, because they don't have the verifier.</li><li>Token meant for another app (<code>aud</code>) or replayed (<code>nonce</code>): stopped at gate 4.</li><li>Google slow or down: gate 2 times out and the user is told to try again.</li></ul>
 
- <!-- Flow C -->
- <div class="sub"><span class="kicker">Flow C</span><h3>Account match: find, link or create, but never link an unverified email</h3></div>
+ <h3>Flow C: account match</h3>
  <figure>
   <div class="diagram">
-   <svg viewBox="0 0 760 330" style="min-width:600px" role="img" aria-label="Flow C decision chart: if the Google identity exists, sign in that user. Otherwise, if no user has the email, create user and identity. If a user has the email and Google says it is verified, link and sign in. If not verified, reject.">
+   <svg viewBox="0 0 760 330" width="760" role="img" aria-label="Flow C decision chart: if the Google identity exists, sign in that user. Otherwise, if no user has the email, create user and identity. If a user has the email and Google says it is verified, link and sign in. If not verified, reject.">
     <defs><marker id="arC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
     <rect x="230" y="8" width="300" height="40" fill="var(--panel)" stroke="currentColor"/><text class="in" x="380" y="33" text-anchor="middle" font-weight="700">Verified Google identity (sub, email)</text>
     <g fill="var(--panel)" stroke="currentColor"><polygon points="245,105 380,75 515,105 380,135"/><polygon points="245,195 380,165 515,195 380,225"/><polygon points="245,285 380,255 515,285 380,315"/></g>
@@ -279,16 +399,15 @@ pre .h{color:var(--accent);font-weight:700}
    </svg>
   </div>
  </figure>
- <div class="cols mt">
-  <div class="panel"><h3>What happens</h3><p>We always match on Google's <code>sub</code> first, because it never changes. Email is only used the first time, to connect Google to an account that already exists, and only when Google says the email is verified. Creating a user and their identity happens in one database transaction, so a crash can't leave a user without an identity.</p></div>
-  <div class="panel"><h3>What can go wrong</h3><ul><li>Unverified email matching an existing account: rejected, otherwise anyone could take over that account.</li><li>Two callbacks at the same moment: the unique index on <code>(provider, subject)</code> makes the second insert fail, and we retry it as a sign-in of the existing user.</li></ul></div>
- </div>
+ <h4>What happens</h4>
+ <p>We always match on Google's <code>sub</code> first, because it never changes. Email is only used the first time, to connect Google to an account that already exists, and only when Google says the email is verified. Creating a user and their identity happens in one database transaction, so a crash can't leave a user without an identity.</p>
+ <h4>What can go wrong</h4>
+ <ul><li>Unverified email matching an existing account: rejected, otherwise anyone could take over that account.</li><li>Two callbacks at the same moment: the unique index on <code>(provider, subject)</code> makes the second insert fail, and we retry it as a sign-in of the existing user.</li></ul>
 
- <!-- Flow D -->
- <div class="sub"><span class="kicker">Flow D</span><h3>Our tokens: reuse exactly what email login does today</h3></div>
+ <h3>Flow D: our tokens</h3>
  <figure>
   <div class="diagram">
-   <svg viewBox="0 0 790 262" style="min-width:640px" role="img" aria-label="Flow D: the route calls sign_in_with_identity, which calls the existing issue_tokens helper; the browser is redirected to the app with the refresh cookie, and then calls the existing refresh endpoint.">
+   <svg viewBox="0 0 790 262" width="790" role="img" aria-label="Flow D: the route calls sign_in_with_identity, which calls the existing issue_tokens helper; the browser is redirected to the app with the refresh cookie, and then calls the existing refresh endpoint.">
     <defs><marker id="arD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
     <g fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 4"><line x1="90" y1="52" x2="90" y2="254"/><line x1="300" y1="52" x2="300" y2="254"/><line x1="510" y1="52" x2="510" y2="254"/><line x1="700" y1="52" x2="700" y2="254"/></g>
     <rect x="30" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="90" y="39" text-anchor="middle">Browser</text>
@@ -304,46 +423,49 @@ pre .h{color:var(--accent);font-weight:700}
    </svg>
   </div>
  </figure>
- <div class="cols mt">
-  <div class="panel"><h3>What happens</h3><p>Once we know the user, sign-in ends exactly like email login: the existing <code>issue_tokens()</code> makes our tokens, and the existing refresh-cookie helper sets the cookie. The browser lands on <code>/app</code> and gets its access token from the existing <code>/auth/refresh</code>. The rest of the app can't tell how the user signed in.</p></div>
-  <div class="panel"><h3>What can go wrong</h3><ul><li>Tokens put in the redirect URL would leak into browser history and logs, so we only ever use the HttpOnly cookie.</li><li>The <code>g_oauth</code> cookie is cleared here on success, so it can't be replayed.</li></ul></div>
- </div>
+ <h4>What happens</h4>
+ <p>Once we know the user, sign-in ends exactly like email login: the existing <code>issue_tokens()</code> makes our tokens, and the existing refresh-cookie helper sets the cookie. The browser lands on <code>/app</code> and gets its access token from the existing <code>/auth/refresh</code>. The rest of the app can't tell how the user signed in.</p>
+ <h4>What can go wrong</h4>
+ <ul><li>Tokens put in the redirect URL would leak into browser history and logs, so we only ever use the HttpOnly cookie.</li><li>The <code>g_oauth</code> cookie is cleared here on success, so it can't be replayed.</li></ul>
 
- <div class="cols" style="margin-top:28px">
-  <div class="panel"><h3>Key choices</h3><ul><li>Our server talks to Google, so the client secret never reaches the browser.</li><li>Google's ID token is only proof of who the user is. The app keeps using <em>our</em> tokens.</li><li>A separate <code>user_identities</code> table, so another provider later needs no schema change.</li></ul></div>
-  <div class="panel"><h3>Rejected</h3><ul><li><b>Implicit flow</b>: tokens travel in the URL, and the security BCP no longer recommends it.</li><li><b>Google button only in the frontend</b>: the backend would have to trust tokens it never fetched itself.</li><li><b><code>google_id</code> column on <code>users</code></b>: quicker, but every new provider would need another column.</li></ul></div>
+ <h3>Key choices</h3>
+ <div class="cols">
+  <div><h4>Chosen</h4><ul><li>Our server talks to Google, so the client secret never reaches the browser.</li><li>Google's ID token is only proof of who the user is. The app keeps using <em>our</em> tokens.</li><li>A separate <code>user_identities</code> table, so another provider later needs no schema change.</li></ul></div>
+  <div><h4>Rejected</h4><ul><li><b>Implicit flow:</b> tokens travel in the URL, and the security BCP no longer recommends it.</li><li><b>Google button only in the frontend:</b> the backend would have to trust tokens it never fetched itself.</li><li><b><code>google_id</code> column on <code>users</code>:</b> quicker, but every new provider would need another column.</li></ul></div>
  </div>
-</div></section>
+</section>
 
 <!-- 4 SCENARIOS -->
-<section id="scenarios" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Scenarios</span><h2>Four cases the design has to handle</h2></div>
- <div class="scen">
-  <div class="panel"><h3><span class="tag t-reuse">Normal</span>New user signs up</h3><ol><li>Clicks “Continue with Google”, agrees on Google.</li><li>All four gates pass; no identity, no email match.</li><li>User + identity created in one transaction.</li></ol><p class="end">Signed in with our tokens.</p></div>
-  <div class="panel"><h3><span class="tag t-reuse">Edge</span>Email already has a password account</h3><ol><li>Google says <code>email_verified: true</code> for the same email.</li><li>We add a Google identity to that user.</li><li>Both login methods now open the same account.</li></ol><p class="end">If email is not verified: no link, clear message.</p></div>
-  <div class="panel"><h3><span class="tag t-ext">Failure</span>Google is slow or down</h3><ol><li>The code exchange times out after 5 s.</li><li>We retry once, then stop.</li><li>The user returns to login with “Try again”.</li></ol><p class="end">No half-created user.</p></div>
-  <div class="panel"><h3><span class="tag t-new">Security</span>Forged callback</h3><ol><li>An attacker sends a victim a callback link with the attacker's code.</li><li><code>state</code> is missing or doesn't match the cookie.</li><li>Rejected at gate 1, before Google is called.</li></ol><p class="end">Login CSRF blocked.</p></div>
+<section id="scenarios">
+ <h2>Scenarios</h2>
+ <p class="point">Four cases the design has to handle, from the normal path to an attack.</p>
+ <div class="rows">
+  <div class="row"><span class="id">S1</span><div><h4>New user signs up <span class="tag t-reuse">Normal</span></h4><ol><li>Clicks "Continue with Google" and agrees on Google.</li><li>All four gates pass; no identity and no email match.</li><li>User and identity are created in one transaction.</li></ol><p class="end">Signed in with our tokens.</p></div></div>
+  <div class="row"><span class="id">S2</span><div><h4>Email already has a password account <span class="tag t-reuse">Edge</span></h4><ol><li>Google says <code>email_verified: true</code> for the same email.</li><li>We add a Google identity to that user.</li><li>Both login methods now open the same account.</li></ol><p class="end">If the email is not verified: no link, and a clear message.</p></div></div>
+  <div class="row"><span class="id">S3</span><div><h4>Google is slow or down <span class="tag t-ext">Failure</span></h4><ol><li>The code exchange times out after 5 s.</li><li>We retry once, then stop.</li><li>The user returns to login with "Try again".</li></ol><p class="end">No half-created user.</p></div></div>
+  <div class="row"><span class="id">S4</span><div><h4>Forged callback <span class="tag t-new">Security</span></h4><ol><li>An attacker sends a victim a callback link with the attacker's code.</li><li><code>state</code> is missing or doesn't match the cookie.</li><li>Rejected at gate 1, before Google is called.</li></ol><p class="end">Login CSRF blocked.</p></div></div>
  </div>
-</div></section>
+</section>
 
 <!-- 5 CODE DESIGN -->
-<section id="code" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Code design</span><h2>One new service, one new table, small extensions to three files; nothing else changes</h2></div>
+<section id="code">
+ <h2>Code design</h2>
+ <p class="point">One new service, one new table, and small extensions to three files. Nothing else changes.</p>
 
- <div class="sub" style="margin-top:0;border-top:0;padding-top:0"><h3>5.1 Where the change sits</h3></div>
+ <h3>Where the change sits</h3>
  <p class="note"><span class="tag t-new">New</span> <span class="tag t-ext">Extend</span> <span class="tag t-reuse">Reuse</span> Untouched files are faded.</p>
  <div class="layers" aria-label="Layers touched by this change">
   <div class="layer"><b>API handlers</b><div class="chips"><span class="chip ext">routes/auth.py<small>+ google_start(), google_callback()</small></span><span class="chip dim">routes/users.py</span></div></div>
   <div class="arrow">↓ calls</div>
   <div class="layer"><b>Services</b><div class="chips"><span class="chip new">services/google_oauth.py<small>build URL, swap code, verify ID token</small></span><span class="chip ext">services/auth_service.py<small>+ sign_in_with_identity(), ExternalIdentity</small></span></div></div>
-  <div class="arrow">↓ reads / writes</div>
+  <div class="arrow">↓ reads and writes</div>
   <div class="layer"><b>Data</b><div class="chips"><span class="chip ext">repositories/user_repo.py<small>+ 3 identity queries</small></span><span class="chip new">migrations/0042_user_identities.py</span></div></div>
-  <div class="arrow">uses ↓</div>
+  <div class="arrow">↓ uses</div>
   <div class="layer"><b>Helpers</b><div class="chips"><span class="chip">utils/jwt.py<small>reused: our tokens</small></span><span class="chip">utils/http_client.py<small>reused: timeout, retry</small></span><span class="chip">utils/cookies.py<small>reused: encrypted cookie</small></span><span class="chip ext">config/settings.py<small>+ 3 Google settings</small></span><span class="chip new">google-auth<small>new library, pinned</small></span></div></div>
  </div>
 
- <div class="sub"><h3>5.2 Call chain for each flow</h3></div>
- <div class="scroll"><table class="stack chain">
+ <h3>Call chain for each flow</h3>
+ <div class="scroll"><table class="stack">
   <thead><tr><th>Flow</th><th>Calls, in order</th></tr></thead>
   <tbody>
    <tr><td class="m">A Start</td><td><code>routes.google_start()</code> → <code>GoogleOAuth.build_authorize_url()</code> → <code>cookies.set_secure_cookie("g_oauth", attempt)</code></td></tr>
@@ -353,7 +475,7 @@ pre .h{color:var(--accent);font-weight:700}
   </tbody>
  </table></div>
 
- <div class="sub"><h3>5.3 Interfaces</h3></div>
+ <h3>Interfaces</h3>
  <pre><span class="h"># services/google_oauth.py                                   NEW</span>
 class GoogleOAuth:
     def __init__(self, settings: Settings, http: HttpClient): ...
@@ -388,48 +510,45 @@ def create_with_identity(self, identity: ExternalIdentity) -> User:   <span clas
 @router.get("/auth/google/start")      <span class="c"># -> 302 to Google</span>
 @router.get("/auth/google/callback")   <span class="c"># -> 302 to /app, or to /login?error=...</span></pre>
 
- <div class="cols mt">
-  <div>
-   <div class="sub" style="margin-top:0"><h3>5.4 Data model</h3></div>
-   <div class="scroll"><table class="stack">
-    <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
-    <tbody>
-     <tr><td><code>id</code></td><td>bigserial</td><td>Primary key</td></tr>
-     <tr><td><code>user_id</code></td><td>bigint</td><td>→ <code>users.id</code>, delete cascades</td></tr>
-     <tr><td><code>provider</code></td><td>text</td><td><code>'google'</code></td></tr>
-     <tr><td><code>subject</code></td><td>text</td><td>Google's <code>sub</code></td></tr>
-     <tr><td><code>created_at</code></td><td>timestamptz</td><td>Defaults to now</td></tr>
-    </tbody>
-   </table></div>
-   <p class="note" style="margin-top:8px">Table <code>user_identities</code>. Unique on <code>(provider, subject)</code>, index on <code>user_id</code>. Also: <code>users.password_hash</code> becomes nullable, because Google-only users have no password.</p>
-  </div>
-  <div>
-   <div class="sub" style="margin-top:0"><h3>5.5 Errors</h3></div>
-   <div class="scroll"><table class="stack">
-    <thead><tr><th>Error</th><th>Raised in</th><th>User sees</th></tr></thead>
-    <tbody>
-     <tr><td><code>StateMismatch</code></td><td>route, gate 1</td><td>“Sign-in expired, please try again”</td></tr>
-     <tr><td><code>TokenExchangeFailed</code></td><td>google_oauth, gate 2</td><td>“Google isn't responding, try again”</td></tr>
-     <tr><td><code>InvalidIdToken</code></td><td>google_oauth, gates 3–4</td><td>“We couldn't verify your Google account”</td></tr>
-     <tr><td><code>UnverifiedEmailConflict</code></td><td>auth_service, flow C</td><td>“Sign in with your password first, then link Google”</td></tr>
-    </tbody>
-   </table></div>
-   <p class="note" style="margin-top:8px">All four redirect to <code>/login?error=&lt;code&gt;</code> and log the reason. Tokens and codes are never logged.</p>
-  </div>
- </div>
+ <h3>Data model</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+  <tbody>
+   <tr><td><code>id</code></td><td>bigserial</td><td>Primary key</td></tr>
+   <tr><td><code>user_id</code></td><td>bigint</td><td>→ <code>users.id</code>, delete cascades</td></tr>
+   <tr><td><code>provider</code></td><td>text</td><td><code>'google'</code></td></tr>
+   <tr><td><code>subject</code></td><td>text</td><td>Google's <code>sub</code></td></tr>
+   <tr><td><code>created_at</code></td><td>timestamptz</td><td>Defaults to now</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Table <code>user_identities</code>. Unique on <code>(provider, subject)</code>, index on <code>user_id</code>. Also: <code>users.password_hash</code> becomes nullable, because Google-only users have no password.</p>
 
- <div class="sub"><h3>5.6 Reuse, generalise, or leave alone</h3></div>
+ <h3>Errors</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Error</th><th>Raised in</th><th>User sees</th></tr></thead>
+  <tbody>
+   <tr><td><code>StateMismatch</code></td><td>route, gate 1</td><td>"Sign-in expired, please try again"</td></tr>
+   <tr><td><code>TokenExchangeFailed</code></td><td>google_oauth, gate 2</td><td>"Google isn't responding, try again"</td></tr>
+   <tr><td><code>InvalidIdToken</code></td><td>google_oauth, gates 3–4</td><td>"We couldn't verify your Google account"</td></tr>
+   <tr><td><code>UnverifiedEmailConflict</code></td><td>auth_service, flow C</td><td>"Sign in with your password first, then link Google"</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">All four redirect to <code>/login?error=&lt;code&gt;</code> and log the reason. Tokens and codes are never logged.</p>
+
+ <h3>Reuse, generalise, or leave alone</h3>
  <div class="cols">
-  <div class="panel"><h3>Reused as-is</h3><ul><li><code>issue_tokens()</code> and the refresh cookie: Google users get identical tokens.</li><li><code>http_client</code>: already has timeouts and retry. A raw <code>requests</code> call would skip them.</li><li><code>cookies.set_secure_cookie()</code>: already encrypts and signs.</li></ul></div>
-  <div class="panel"><h3>Generalised, because it's cheap now</h3><ul><li><code>ExternalIdentity</code> and <code>sign_in_with_identity()</code> take any provider.</li><li>The <code>provider</code> column means Apple or GitHub later need no migration.</li></ul></div>
-  <div class="panel"><h3>Kept specific, on purpose</h3><ul><li><code>GoogleOAuth</code> is Google-only. A generic “OAuthProvider” framework waits until a second provider exists; building it now would mean guessing.</li><li><code>utils/jwt.py</code> is <b>not</b> reused to verify Google's token. It handles our own tokens; Google's are signed with rotating public keys.</li></ul></div>
+  <div><h4>Reused as-is</h4><ul><li><code>issue_tokens()</code> and the refresh cookie: Google users get identical tokens.</li><li><code>http_client</code>: already has timeouts and retry. A raw <code>requests</code> call would skip them.</li><li><code>cookies.set_secure_cookie()</code>: already encrypts and signs.</li></ul></div>
+  <div><h4>Generalised, because it's cheap now</h4><ul><li><code>ExternalIdentity</code> and <code>sign_in_with_identity()</code> take any provider.</li><li>The <code>provider</code> column means Apple or GitHub later need no migration.</li></ul></div>
  </div>
- <p class="note mt">Not touched: <code>/auth/login</code> and <code>/auth/refresh</code> logic, <code>routes/users.py</code>. The one change to old behaviour: login treats an empty <code>password_hash</code> as a wrong password.</p>
-</div></section>
+ <h4>Kept specific, on purpose</h4>
+ <ul><li><code>GoogleOAuth</code> is Google-only. A generic "OAuthProvider" framework waits until a second provider exists; building it now would mean guessing.</li><li><code>utils/jwt.py</code> is <b>not</b> reused to check Google's token. It handles our own tokens; Google's are signed with rotating public keys.</li></ul>
+ <p class="note">Not touched: <code>/auth/login</code> and <code>/auth/refresh</code> logic, <code>routes/users.py</code>. The one change to old behaviour: login treats an empty <code>password_hash</code> as a wrong password.</p>
+</section>
 
 <!-- 6 STANDARDS -->
-<section id="standards" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Standards</span><h2>The flow follows the OAuth 2.0 and OpenID Connect specs</h2></div>
+<section id="standards">
+ <h2>Standards</h2>
+ <p class="point">The flow follows the OAuth 2.0 and OpenID Connect specs; one check is still to verify.</p>
  <div class="scroll"><table class="stack">
   <thead><tr><th>Standard</th><th>Section</th><th>How we follow it</th><th>Checked</th></tr></thead>
   <tbody>
@@ -441,74 +560,83 @@ def create_with_identity(self, identity: ExternalIdentity) -> User:   <span clas
    <tr><td>Repo rules</td><td><code>CONTRIBUTING.md</code></td><td>Migrations reversible; services never import routes</td><td><span class="tag t-ok">Checked</span></td></tr>
   </tbody>
  </table></div>
-</div></section>
+</section>
 
-<!-- 7 RISKS & CAVEATS -->
-<section id="risks" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Risks &amp; caveats</span><h2>Two must-fix and two should-fix gaps were closed in review; one caveat remains</h2></div>
- <div class="panel">
-  <div class="risk"><span><span class="tag t-new">Must fix</span></span><div><b>Account takeover by unverified email.</b> Linking on any matching email lets someone with an unverified Google email take over an account. <em>Fixed:</em> link only when <code>email_verified</code> is true (flow C).</div></div>
-  <div class="risk"><span><span class="tag t-new">Must fix</span></span><div><b>No <code>state</code> check.</b> The first draft skipped it, which leaves login CSRF open. <em>Fixed:</em> gate 1 checks it before anything else.</div></div>
-  <div class="risk"><span><span class="tag t-ext">Should fix</span></span><div><b>Two callbacks at once</b> could create two users. <em>Fixed:</em> unique index on <code>(provider, subject)</code> plus one transaction.</div></div>
-  <div class="risk"><span><span class="tag t-ext">Should fix</span></span><div><b>Google-only users have no password.</b> <code>password_hash</code> was required, and login would crash on an empty one. <em>Fixed:</em> column made nullable; login treats empty as a wrong password.</div></div>
-  <div class="risk"><span><span class="tag t-reuse">Caveat</span></span><div>If a user changes their Google email, we still match them by <code>sub</code>, but the email shown in our app stays the old one until they edit it.</div></div>
- </div>
-</div></section>
+<!-- 7 RISKS -->
+<section id="risks">
+ <h2>Risks and caveats</h2>
+ <p class="point">Two must-fix and two should-fix gaps were closed in review; one caveat remains.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Level</th><th>Risk</th><th>Resolution</th></tr></thead>
+  <tbody>
+   <tr><td><span class="tag t-new">Must fix</span></td><td><b>Account takeover by unverified email.</b> Linking on any matching email lets someone with an unverified Google email take over an account.</td><td>Fixed: link only when <code>email_verified</code> is true (flow C).</td></tr>
+   <tr><td><span class="tag t-new">Must fix</span></td><td><b>No <code>state</code> check.</b> The first draft skipped it, which leaves login CSRF open.</td><td>Fixed: gate 1 checks it before anything else.</td></tr>
+   <tr><td><span class="tag t-ext">Should fix</span></td><td><b>Two callbacks at once</b> could create two users.</td><td>Fixed: unique index on <code>(provider, subject)</code> plus one transaction.</td></tr>
+   <tr><td><span class="tag t-ext">Should fix</span></td><td><b>Google-only users have no password.</b> <code>password_hash</code> was required, and login would crash on an empty one.</td><td>Fixed: column made nullable; login treats empty as a wrong password.</td></tr>
+   <tr><td><span class="tag t-reuse">Caveat</span></td><td>If a user changes their Google email, we still match them by <code>sub</code>, but the email shown in our app stays the old one.</td><td>Accepted: they can edit it in their profile.</td></tr>
+  </tbody>
+ </table></div>
+</section>
 
 <!-- 8 BUILD PLAN -->
-<section id="build" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Build plan</span><h2>Five commits in three waves; tasks in the same wave can run in parallel</h2></div>
- <div class="waves"><div class="wave"><b>Wave 1</b> T1, T2</div><div class="wave"><b>Wave 2</b> T3, T5</div><div class="wave"><b>Wave 3</b> T4</div></div>
+<section id="build">
+ <h2>Build plan</h2>
+ <p class="point">Five commits in three waves; tasks in the same wave can run in parallel.</p>
+ <div class="waves"><div class="wave"><b>Wave 1</b>T1, T2</div><div class="wave"><b>Wave 2</b>T3, T5</div><div class="wave"><b>Wave 3</b>T4</div></div>
  <div class="scroll"><table class="stack">
   <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Needs</th><th>Commit message</th><th>Done when</th></tr></thead>
   <tbody>
-   <tr><td class="m">T1</td><td>Identities table; nullable password</td><td><code>migrations/0042…</code>, <code>user_repo.py</code>, <code>auth_service.login()</code></td><td>none</td><td><code>feat(db): add user_identities table</code></td><td>Migration up + down pass; repo tests pass; login with empty hash returns 401</td></tr>
+   <tr><td class="m">T1</td><td>Identities table; nullable password</td><td><code>migrations/0042…</code>, <code>user_repo.py</code>, <code>auth_service.login()</code></td><td>none</td><td><code>feat(db): add user_identities table</code></td><td>Migration up and down pass; repo tests pass; login with an empty hash returns 401</td></tr>
    <tr><td class="m">T2</td><td>Google OAuth service</td><td><code>services/google_oauth.py</code>, <code>settings.py</code>, <code>requirements.txt</code></td><td>none</td><td><code>feat(auth): add Google OAuth service</code></td><td>Unit tests for URL, exchange, token checks</td></tr>
    <tr><td class="m">T3</td><td>Sign in by identity</td><td><code>services/auth_service.py</code></td><td>T1</td><td><code>feat(auth): sign in with external identity</code></td><td>Create, link and reject cases pass</td></tr>
-   <tr><td class="m">T4</td><td>Start + callback routes</td><td><code>routes/auth.py</code></td><td>T2, T3</td><td><code>feat(api): add Google sign-in routes</code></td><td>Full flow test with Google mocked</td></tr>
+   <tr><td class="m">T4</td><td>Start and callback routes</td><td><code>routes/auth.py</code></td><td>T2, T3</td><td><code>feat(api): add Google sign-in routes</code></td><td>Full flow test with Google mocked</td></tr>
    <tr><td class="m">T5</td><td>Docs</td><td><code>docs/auth.md</code></td><td>T2</td><td><code>docs(auth): document Google sign-in setup</code></td><td>Setup steps reviewed</td></tr>
   </tbody>
  </table></div>
- <p class="note" style="margin-top:10px">Rules for whoever builds this: one task = one commit; refactors get their own commit, separate from features; don't change files outside a task's list without flagging it.</p>
-</div></section>
+ <p class="note">Rules for whoever builds this: one task is one commit; refactors get their own commit, separate from features; don't change files outside a task's list without flagging it.</p>
+</section>
 
 <!-- 9 TEST PLAN -->
-<section id="tests" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Test plan</span><h2>Every scenario and every must-fix has a test; each says exactly what to verify</h2></div>
- <div class="tcards">
-  <div class="panel tcard"><h3><span class="id">TP1</span>New user signs up <span class="tag t-reuse">Normal</span></h3><p>Start with an empty database and Google mocked to return a valid ID token for a new email. Go through start and callback. <b>Verify:</b> exactly one row in <code>users</code> and one in <code>user_identities</code> with <code>provider = google</code> and the token's <code>sub</code>. The browser lands on <code>/app</code> with a refresh cookie, and <code>g_oauth</code> is cleared.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP2</span>Returning Google user <span class="tag t-reuse">Normal</span></h3><p>Run TP1, then sign in with Google again. <b>Verify:</b> no new rows are created and the same user id is signed in. This proves we match on <code>sub</code>, not email.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP3</span>Link to a password account <span class="tag t-reuse">Edge</span></h3><p>Create a password user, then sign in with Google using the same email and <code>email_verified: true</code>. <b>Verify:</b> one identity row is added to that user, no new user is created, and the old password still works.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP4</span>Unverified email is not linked <span class="tag t-new">Must fix</span></h3><p>Same as TP3, but with <code>email_verified: false</code>. <b>Verify:</b> redirect to <code>/login?error=link</code>, no identity row, no tokens issued. This is the account-takeover guard.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP5</span>Forged or missing state <span class="tag t-new">Must fix</span></h3><p>Call the callback with a wrong <code>state</code>, then with no <code>g_oauth</code> cookie at all. <b>Verify:</b> both redirect to <code>/login?error=state</code>, and the Google token endpoint mock was called zero times.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP6</span>Bad ID token <span class="tag t-new">Security</span></h3><p>Mock Google to return tokens with the wrong <code>aud</code>, the wrong <code>iss</code>, an expired <code>exp</code>, and a different <code>nonce</code>, one case each. <b>Verify:</b> every case redirects to <code>/login?error=token</code> and creates nothing.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP7</span>Google times out <span class="tag t-ext">Failure</span></h3><p>Make the token endpoint mock hang longer than 5 s. <b>Verify:</b> exactly two attempts (one retry), then a redirect to <code>/login?error=google</code>, and no rows in either table.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP8</span>Two callbacks at once <span class="tag t-ext">Should fix</span></h3><p>Fire two callbacks for the same new Google user at the same moment. <b>Verify:</b> exactly one user and one identity exist, and both requests end signed in as that user. Neither returns a 500.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP9</span>Google-only user tries a password <span class="tag t-ext">Should fix</span></h3><p>Create a user through Google, then call <code>/auth/login</code> with their email and any password. <b>Verify:</b> 401 with the same message as a wrong password, with no 500 and no hint that the account exists.</p></div>
-  <div class="panel tcard"><h3><span class="id">TP10</span>Old login unchanged <span class="tag t-reuse">Regression</span></h3><p>Run the existing login and refresh test suites without changes. <b>Verify:</b> all pass. Google sign-in must not change how password users sign in.</p></div>
+<section id="tests">
+ <h2>Test plan</h2>
+ <p class="point">Every scenario and every must-fix has a test, and each says exactly what to verify.</p>
+ <div class="rows">
+  <div class="row"><span class="id">TP1</span><div><h4>New user signs up <span class="tag t-reuse">S1</span></h4><p>Start with an empty database and Google mocked to return a valid ID token for a new email. Go through start and callback. <b>Verify:</b> exactly one row in <code>users</code> and one in <code>user_identities</code> with <code>provider = google</code> and the token's <code>sub</code>. The browser lands on <code>/app</code> with a refresh cookie, and <code>g_oauth</code> is cleared.</p></div></div>
+  <div class="row"><span class="id">TP2</span><div><h4>Returning Google user <span class="tag t-reuse">S1</span></h4><p>Run TP1, then sign in with Google again. <b>Verify:</b> no new rows are created, and the same user id is signed in. This proves we match on <code>sub</code>, not email.</p></div></div>
+  <div class="row"><span class="id">TP3</span><div><h4>Link to a password account <span class="tag t-reuse">S2</span></h4><p>Create a password user, then sign in with Google using the same email and <code>email_verified: true</code>. <b>Verify:</b> one identity row is added to that user, no new user is created, and the old password still works.</p></div></div>
+  <div class="row"><span class="id">TP4</span><div><h4>Unverified email is not linked <span class="tag t-new">Must fix</span></h4><p>Same as TP3, but with <code>email_verified: false</code>. <b>Verify:</b> redirect to <code>/login?error=link</code>, no identity row, no tokens issued. This is the account-takeover guard.</p></div></div>
+  <div class="row"><span class="id">TP5</span><div><h4>Forged or missing state <span class="tag t-new">Must fix</span></h4><p>Call the callback with a wrong <code>state</code>, then with no <code>g_oauth</code> cookie. <b>Verify:</b> both redirect to <code>/login?error=state</code>, and the Google token endpoint mock was called zero times.</p></div></div>
+  <div class="row"><span class="id">TP6</span><div><h4>Bad ID token <span class="tag t-new">S4</span></h4><p>Mock Google to return tokens with the wrong <code>aud</code>, the wrong <code>iss</code>, an expired <code>exp</code>, and a different <code>nonce</code>, one case each. <b>Verify:</b> every case redirects to <code>/login?error=token</code> and creates nothing.</p></div></div>
+  <div class="row"><span class="id">TP7</span><div><h4>Google times out <span class="tag t-ext">S3</span></h4><p>Make the token endpoint mock hang longer than 5 s. <b>Verify:</b> exactly two attempts (one retry), then a redirect to <code>/login?error=google</code>, and no rows in either table.</p></div></div>
+  <div class="row"><span class="id">TP8</span><div><h4>Two callbacks at once <span class="tag t-ext">Should fix</span></h4><p>Fire two callbacks for the same new Google user at the same moment. <b>Verify:</b> exactly one user and one identity exist, and both requests end signed in as that user. Neither returns a 500.</p></div></div>
+  <div class="row"><span class="id">TP9</span><div><h4>Google-only user tries a password <span class="tag t-ext">Should fix</span></h4><p>Create a user through Google, then call <code>/auth/login</code> with their email and any password. <b>Verify:</b> 401 with the same message as a wrong password, with no 500 and no hint that the account exists.</p></div></div>
+  <div class="row"><span class="id">TP10</span><div><h4>Old login unchanged <span class="tag t-reuse">Regression</span></h4><p>Run the existing login and refresh test suites without changes. <b>Verify:</b> all pass. Google sign-in must not change how password users sign in.</p></div></div>
  </div>
-</div></section>
+</section>
 
 <!-- 10 DESIGN LOG -->
-<section id="log" class="band"><div class="wrap">
- <div class="sec-head"><span class="kicker">Design log</span><h2>Three versions of the design, and six decisions with their reasons</h2></div>
+<section id="log">
+ <h2>Design log</h2>
+ <p class="point">Three versions of the design, and six decisions with their reasons.</p>
  <div class="vers">
-  <div class="ver"><h3><span>v1</span> Your first proposal</h3><div class="who">Before review</div><ul><li>Code flow, with Google's tokens checked by <code>utils/jwt.py</code></li><li><code>google_id</code> column on <code>users</code></li><li>Link on any email match</li><li>No <code>state</code> or <code>nonce</code></li></ul></div>
-  <div class="ver"><h3><span>v2</span> After security review</h3><div class="who">2 must-fix found</div><ul><li>Added <code>state</code>, <code>nonce</code>, PKCE (gates 1–4)</li><li>Link only on verified email</li><li>ID token checked by <code>google-auth</code>, not <code>jwt.py</code></li></ul></div>
-  <div class="ver"><h3><span>v3</span> Final</h3><div class="who">After code design review</div><ul><li><code>user_identities</code> table instead of a column</li><li><code>password_hash</code> nullable</li><li>Unique <code>(provider, subject)</code> for the race</li></ul></div>
+  <div class="ver"><h4><span>v1</span>Your first proposal</h4><div class="who">Before review</div><ul><li>Code flow, with Google's tokens checked by <code>utils/jwt.py</code></li><li><code>google_id</code> column on <code>users</code></li><li>Link on any email match</li></ul></div>
+  <div class="ver"><h4><span>v2</span>After security review</h4><div class="who">2 must-fix found</div><ul><li>Added <code>state</code>, <code>nonce</code>, PKCE</li><li>Link only on verified email</li><li>ID token checked by <code>google-auth</code></li></ul></div>
+  <div class="ver"><h4><span>v3</span>Final</h4><div class="who">After code design review</div><ul><li><code>user_identities</code> table instead of a column</li><li><code>password_hash</code> nullable</li><li>Unique <code>(provider, subject)</code></li></ul></div>
  </div>
- <div class="scroll mt"><table class="stack">
+ <div class="scroll"><table class="stack">
   <thead><tr><th>#</th><th>Decision</th><th>Options considered</th><th>Why this one</th><th>Changed from</th><th>Decided by</th></tr></thead>
   <tbody>
-   <tr><td class="m">D1</td><td>Server-side code flow + PKCE</td><td>Code + PKCE; implicit; frontend-only Google button</td><td>Secret stays on the server; BCP recommends PKCE for all clients</td><td></td><td>You</td></tr>
+   <tr><td class="m">D1</td><td>Server-side code flow + PKCE</td><td>Code + PKCE; implicit; frontend-only button</td><td>Secret stays on the server; the BCP recommends PKCE for all clients</td><td></td><td>You</td></tr>
    <tr><td class="m">D2</td><td>Keep state, nonce, verifier in an encrypted cookie</td><td>Cookie; Redis; database table</td><td>No new infrastructure; a 10-minute value fits a cookie</td><td></td><td>You chose from 2 options</td></tr>
-   <tr><td class="m">D3</td><td>Verify ID token with <code>google-auth</code></td><td><code>utils/jwt.py</code>; <code>google-auth</code></td><td>Google rotates its signing keys; <code>jwt.py</code> only knows our own key. Don't hand-roll token checks.</td><td><code>utils/jwt.py</code></td><td>You, after review</td></tr>
+   <tr><td class="m">D3</td><td>Check the ID token with <code>google-auth</code></td><td><code>utils/jwt.py</code>; <code>google-auth</code></td><td>Google rotates its signing keys; <code>jwt.py</code> only knows our own key. Don't hand-roll token checks.</td><td><code>utils/jwt.py</code></td><td>You, after review</td></tr>
    <tr><td class="m">D4</td><td>Link only on verified email</td><td>Any email match; verified only; never link</td><td>Stops account takeover but keeps linking useful</td><td>Any email match</td><td>You, after review</td></tr>
-   <tr><td class="m">D5</td><td>Separate <code>user_identities</code> table</td><td>Table; <code>google_id</code> column</td><td>Next provider needs no schema change; cleaner unique rule</td><td><code>google_id</code> column</td><td>You, after review</td></tr>
+   <tr><td class="m">D5</td><td>Separate <code>user_identities</code> table</td><td>Table; <code>google_id</code> column</td><td>The next provider needs no schema change</td><td><code>google_id</code> column</td><td>You, after review</td></tr>
    <tr><td class="m">D6</td><td>Keep issuing our own tokens</td><td>Our tokens; pass Google's tokens on</td><td>The rest of the app stays unchanged</td><td></td><td>You</td></tr>
   </tbody>
  </table></div>
-</div></section>
+</section>
 
+</main>
+</div>
 </body>
 </html>

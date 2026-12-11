@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in with Google — Review</title>
+<meta name="claude:search" content="A code review report for a branch that adds Sign in with Google: a check against the design, a commit map, one card per commit with a highlighted flow diagram and reading order, and a findings table. Laid out like a spec sheet on a stone desk, with a section index down the left side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering spec, calm and exact
+   IDEA a spec sheet on a desk, with a binder index down its left side
+   PICTURE the flow diagrams inside each section; brick marks what is new or critical
+   COLOUR stone desk, white sheet, black ink, brick accent, green for done; night: dark desk, charcoal sheet
+   TYPE Schibsted Grotesk 800 for titles, 400 and 500 for text
+   LAYOUT wide: index sidebar left, one sheet right (text 42rem, diagrams and tables the sheet's full width); narrow: one-line index bar on top */
+:root{color-scheme:light dark}
+:root{--bg:light-dark(#e6e2dc,#100f0e)}
+:root{--panel:light-dark(#ffffff,#1b1917)}
+:root{--ink:light-dark(#1a1816,#ece8e2)}
+:root{--soft:light-dark(#5f5a53,#a39c92)}
+:root{--line:light-dark(#ddd7ce,#36312c)}
+:root{--fill:light-dark(#f5f3ef,#24211e)}
+:root{--accent:light-dark(#c2361d,#ef6f54)}
+:root{--tint:light-dark(#f9e8e3,#3b211b)}
+:root{--ok:light-dark(#2d6a39,#82c58e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* shell: index + sheet */
+.shell{display:grid;grid-template-columns:minmax(0,1fr);max-width:1300px;margin:0 auto;padding:0 max(2vw,16px) 64px}
+.toc{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;padding:10px 0;margin-bottom:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toc-head{display:flex;flex:none;align-items:center}
+.toc-head>b,.toc-head .kind,.toc-head .bar{display:none}
+.toc-st{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);white-space:nowrap}
+.toc ol{display:flex;gap:2px;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.toc li{flex:none}
+.toc a{display:block;padding:4px 10px;border-radius:4px;font-size:14px;color:var(--soft);text-decoration:none;white-space:nowrap}
+.toc a:hover{color:var(--ink)}
+.toc a.on{color:var(--ink);background:var(--panel);font-weight:700}
+.toc .pending a{opacity:.55}
+.toc .box a::before{content:"";display:inline-grid;place-items:center;width:13px;height:13px;margin-right:8px;border:1.5px solid var(--soft);border-radius:3px;font-size:10px;font-weight:800;line-height:1;vertical-align:-1px}
+.toc .current a::before{border-color:var(--accent)}
+.toc .done a::before{content:"✓";background:var(--ok);border-color:var(--ok);color:var(--panel)}
+.bar{gap:3px;margin-top:12px}
+.bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.bar i.on{background:var(--ink)}
+.paper{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:clamp(20px,5vw,64px)}
+@media(min-width:1100px){
+.shell{grid-template-columns:220px minmax(0,1000px);column-gap:48px;justify-content:center;align-items:start}
+.toc{display:block;height:100vh;overflow-y:auto;margin:0;padding:40px 0 32px;border:0}
+.toc-head{display:block;margin-bottom:12px;padding:0 0 18px 12px;border-bottom:1px solid var(--line)}
+.toc-head>b{display:block;font-size:16px;line-height:1.3}
+.toc-head .kind{display:block;margin:2px 0 12px;font-size:14px;color:var(--soft)}
+.toc-head .bar{display:flex}
+.toc ol{display:block;overflow:visible}
+.toc a{padding:5px 12px;border-left:2px solid transparent;border-radius:0}
+.toc a.on{background:none;border-left-color:var(--accent)}
+.toc .child a{padding-left:24px;font-size:14px}
+.paper{margin-top:40px}
+html{scroll-padding-top:24px}
+}
+@media(max-width:700px){
+.shell{padding:0}
+.toc{padding-inline:16px;margin:0}
+.paper{border-radius:0;border-inline:0}
+}
+
+/* type */
+h1{font-weight:800;font-size:clamp(28px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 8px}
+h2 .id{color:var(--soft);margin-right:6px}
+h3{font-size:18px;font-weight:700;line-height:1.3;margin:36px 0 10px}
+h4{font-size:15px;font-weight:700;line-height:1.35;margin:20px 0 6px}
+p,ul,ol{max-width:42rem}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:22px}
+li{margin-bottom:4px}
+li::marker{color:var(--soft)}
+.summary{font-size:18px;line-height:1.55;margin:0 0 24px}
+.point{font-size:18px;line-height:1.5;margin:0 0 24px}
+.note{font-size:14px;color:var(--soft)}
+.sample{font-size:13px;color:var(--soft);margin-bottom:16px}
+
+/* header and sections */
+.doc-head{padding-bottom:28px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,11rem));gap:12px 24px;margin:0;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.meta dt{font-size:13px;color:var(--soft)}
+.meta dd{margin:2px 0 0;font-weight:500}
+section{margin-top:12px;padding-top:40px;border-top:1px solid var(--line)}
+section+section{margin-top:52px}
+section.pending h2{font-size:20px;color:var(--soft)}
+section.pending .point{font-size:15px;color:var(--soft);margin:0}
+section.pending+section.pending{margin-top:24px;padding-top:24px}
+
+/* blocks */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 40px}
+.cols>div>h4:first-child{margin-top:0}
+.callout{max-width:42rem;margin:20px 0;padding:16px 20px;background:var(--fill);border-radius:6px}
+.callout.warn{background:var(--tint)}
+.callout>h4:first-child{margin-top:0}
+.callout>:last-child{margin-bottom:0}
+figure{margin:24px 0}
+.diagram{padding:20px;background:var(--fill);border-radius:6px;overflow-x:auto}
+.diagram svg{display:block;max-width:100%;height:auto;margin:0 auto;color:var(--ink)}
+figcaption{max-width:42rem;margin-top:10px;font-size:14px;color:var(--soft)}
+svg text{font:12.5px "Schibsted Grotesk",system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--fill);stroke-width:4px}
+svg .hd{font-weight:700;font-size:13px;stroke:none}
+svg .in{stroke:none}
+svg .dim{opacity:.35}
+.scroll{margin:16px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{padding:8px 16px 8px 0;border-bottom:1.5px solid var(--ink);text-align:left;vertical-align:bottom;font-size:13px;font-weight:700;color:var(--soft)}
+td{padding:10px 16px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+code{padding:1px 4px;background:var(--fill);border-radius:3px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+td code{overflow-wrap:break-word}
+pre{margin:16px 0;padding:16px 18px;background:var(--fill);border-radius:6px;overflow-x:auto;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre code{padding:0;background:none}
+pre .c{color:var(--soft)}
+pre .h{color:var(--accent);font-weight:700}
+.m{white-space:nowrap;font-weight:700}
+.tag{display:inline-block;padding:0 8px;border:1.5px solid transparent;border-radius:4px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:nowrap;vertical-align:1px}
+.t-new{background:var(--accent);color:var(--panel)}
+.t-ext{border-color:var(--accent);color:var(--accent)}
+.t-reuse{border-color:var(--line);color:var(--soft)}
+.t-ok{background:var(--ok);color:var(--panel)}
+.t-verify{border-color:var(--accent);border-style:dashed;color:var(--accent)}
+
+/* layer stack */
+.layers{display:grid;gap:0;margin:16px 0}
+.layer{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:center;padding:12px 14px;background:var(--fill);border-radius:6px}
+.layer>b{font-size:14px}
+.arrow{padding:4px 0 4px 10.4em;font-size:13px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:5px 10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;font-size:14px}
+.chip small{display:block;font-size:13px;color:var(--soft)}
+.chip.new{background:var(--tint);border:2px solid var(--accent)}
+.chip.ext{border:2px dashed var(--accent)}
+.chip.dim{opacity:.5}
+
+/* rows: scenarios, tests */
+.rows{margin:16px 0;border-top:1.5px solid var(--ink)}
+.row{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.row>.id{font-weight:800;color:var(--soft)}
+.row h4{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 4px;font-size:16px}
+.row p,.row ol{margin:0 0 6px}
+.row .end{font-weight:700;margin:0}
+
+/* build waves, design versions */
+.waves{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.wave{padding:6px 12px;background:var(--fill);border-radius:6px;font-size:14px}
+.wave b{margin-right:6px}
+.vers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:16px 0;border-top:1.5px solid var(--ink)}
+.ver{padding:14px 20px 0 0}
+.ver+.ver{padding-left:20px;border-left:1px solid var(--line)}
+.ver h4{margin:0}
+.ver h4 span{margin-right:6px;color:var(--accent)}
+.ver .who{margin-bottom:8px;font-size:13px;color:var(--soft)}
+.ver ul{font-size:15px}
+
+/* review: a heading with its checkbox */
+.h2row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.h2row h2{margin:0}
+.check{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 9px;border:1.5px solid var(--line);border-radius:6px;font-size:14px;font-weight:700;color:var(--soft);cursor:pointer;user-select:none;white-space:nowrap}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
+.check:has(input:checked){border-color:var(--ok);color:var(--ok)}
+
+@media(max-width:600px){
+table{font-size:14px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}
+.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:13px;font-weight:700;color:var(--soft)}
+.stack td:empty{display:none}
+.diagram svg{max-width:none}
+.layer{grid-template-columns:minmax(0,1fr)}
+.arrow{padding-left:14px}
+.row{grid-template-columns:minmax(0,1fr)}
+.ver+.ver{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+}
+@media print{.toc{display:none}.shell{display:block}.paper{border:0}}
+</style>
+<script>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',()=>{
+ const nav=document.querySelector('nav.toc'),main=document.querySelector('main.paper');
+ if(!nav||!main)return;
+ const st=main.querySelector('.meta .tag'),pr=main.querySelector('.meta [data-steps]');
+ let head='<div class="toc-head"><b>'+esc(main.querySelector('h1')?.textContent||'')+'</b><span class="kind">'+esc(main.dataset.kind||'')+'</span><div class="toc-st">'+(st?st.outerHTML:'')+(pr?'<span>'+esc(pr.textContent)+'</span>':'')+'</div>';
+ if(pr){const n=+pr.dataset.steps||0,d=+pr.dataset.step||0;head+='<div class="bar">'+Array.from({length:n},(_,i)=>'<i'+(i<d?' class="on"':'')+'></i>').join('')+'</div>'}
+ const secs=[...main.querySelectorAll('section[id]')];
+ const items=secs.map(s=>{const c=['child','pending','done','current'].filter(k=>s.classList.contains(k)).join(' ');return '<li class="'+c+'"><a href="#'+esc(s.id)+'">'+esc(s.dataset.toc||s.querySelector('h2')?.textContent||s.id)+'</a></li>'}).join('');
+ nav.innerHTML=head+'</div><ol>'+items+'</ol>';
+ const links=[...nav.querySelectorAll('ol a')],ol=nav.querySelector('ol');
+ let tick=0;
+ const spy=()=>{tick=0;let k=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=120)k=i});links.forEach((a,i)=>a.classList.toggle('on',i===k));const a=links[k];if(a&&ol.scrollWidth>ol.clientWidth)ol.scrollLeft=a.offsetLeft-ol.offsetLeft-40};
+ addEventListener('scroll',()=>{if(!tick){tick=1;requestAnimationFrame(spy)}},{passive:true});
+ spy();
+ const boxes=[...main.querySelectorAll('input[data-review]')];
+ let store=null;try{store=localStorage}catch(e){}
+ const key=b=>'review:'+document.title+':'+b.dataset.review;
+ const sync=()=>{
+  boxes.forEach(b=>{const s=b.closest('section[id]'),a=s&&nav.querySelector('a[href="#'+s.id+'"]');if(a){a.parentElement.classList.add('box');a.parentElement.classList.toggle('done',b.checked)}});
+  if(!boxes.length||!pr)return;
+  const n=boxes.filter(b=>b.checked).length;
+  pr.dataset.step=n;pr.dataset.steps=boxes.length;pr.textContent=n+' of '+boxes.length+' reviewed';
+  const lab=nav.querySelector('.toc-st span:last-child');if(lab)lab.textContent=pr.textContent;
+  const bar=nav.querySelector('.bar');if(bar)bar.innerHTML=boxes.map((b,i)=>'<i'+(i<n?' class="on"':'')+'></i>').join('');
+ };
+ let col=null;
+ boxes.forEach(b=>{let v=null;try{v=store&&store.getItem(key(b))}catch(e){}if(v!==null)b.checked=v==='1';
+  b.addEventListener('change',()=>{b.dataset.touched='1';try{store&&store.setItem(key(b),b.checked?'1':'0')}catch(e){}
+   if(col){const done=b.checked;b._w=(b._w||Promise.resolve()).then(()=>col.doc(b.dataset.review).set({done})).catch(()=>{})}
+   sync()})});
+ sync();
+ const use=boxes.length&&window.claude&&window.claude.use;
+ if(use)Promise.resolve(window.claude.use('db')).then(db=>{if(!db)return;col=db.collection('reviewed');return col.get().then(snap=>{
+  for(const d of snap.docs){const b=boxes.find(x=>x.dataset.review===d.id),v=d.data();if(b&&v&&typeof v.done==='boolean'&&!b.dataset.touched)b.checked=v.done}
+  sync()})}).catch(()=>{});
+ document.documentElement.dataset.ready='1';
+});
+}</script>
+</head>
+<body>
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="paper" data-kind="Implementation review">
+
+<!-- 0 HEADER -->
+<header class="doc-head">
+ <p class="sample">Sample review of a dummy feature, made to show the format of a review page.</p>
+ <h1>Sign in with Google</h1>
+ <p class="summary">The branch adds Google sign-in in five commits, one per task in the design. The design is followed so far, with two differences: user and identity are created in two transactions instead of one (must fix), and the ID token is written to the debug log (should fix). Both will be fixed after the review.</p>
+ <dl class="meta">
+  <div><dt>Verdict</dt><dd><span class="tag t-ext">In review</span></dd></div>
+  <div><dt>Progress</dt><dd data-step="3" data-steps="6">3 of 6 reviewed</dd></div>
+  <div><dt>Branch</dt><dd><code>feature/google-sign-in</code> → <code>main</code></dd></div>
+  <div><dt>Design</dt><dd><a href="https://claude.ai/">Sign in with Google — Design</a></dd></div>
+ </dl>
+ <div class="callout">
+  <h4>How to review this branch</h4>
+  <ol>
+   <li><b>Picture first.</b> Read the commit map, and look at each commit's diagram before its code, so you know where the change sits in the sign-in journey.</li>
+   <li><b>Each commit's diff, in the reading order.</b> Read the files marked <i>Read</i> closely, skim the <i>Skim</i> ones, and open a <i>Context</i> file only if the change doesn't make sense without it. Tick <i>Reviewed</i> when you're done.</li>
+   <li><b>One end-to-end walk at the end.</b> Follow two scenarios through the finished code, across all commits. Problems between commits show up here.</li>
+  </ol>
+ </div>
+</header>
+
+<!-- 1 DESIGN CHECK -->
+<section id="design-check">
+ <h2>Design check</h2>
+ <p class="point">Four of the seven planned items are built as designed. Two differ from the design, and one thing was added that the design didn't ask for.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Planned item</th><th>Status</th><th>Commit</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td><code>user_identities</code> table, unique on <code>(provider, subject)</code></td><td><span class="tag t-ok">Done</span></td><td class="m">C1</td><td></td></tr>
+   <tr><td><code>password_hash</code> nullable; empty hash is a wrong password</td><td><span class="tag t-ok">Done</span></td><td class="m">C1</td><td></td></tr>
+   <tr><td><code>GoogleOAuth</code>: build URL, swap code, check ID token</td><td><span class="tag t-ok">Done</span></td><td class="m">C2</td><td></td></tr>
+   <tr><td>Tokens and codes are never logged</td><td><span class="tag t-new">Different</span></td><td class="m">C2</td><td>The full ID token is logged at debug level. See F2.</td></tr>
+   <tr><td><code>GOOGLE_HD</code> setting to limit sign-in to one domain</td><td><span class="tag t-verify">Extra</span></td><td class="m">C2</td><td>Not in the design. Harmless, but needs a line in the docs.</td></tr>
+   <tr><td><code>sign_in_with_identity()</code>: find, link or create</td><td><span class="tag t-new">Different</span></td><td class="m">C3</td><td>User and identity are created in two transactions, not one. See F1.</td></tr>
+   <tr><td>Start and callback routes</td><td><span class="tag t-reuse">Not reviewed</span></td><td class="m">C4</td><td></td></tr>
+   <tr><td>Setup docs</td><td><span class="tag t-reuse">Not reviewed</span></td><td class="m">C5</td><td></td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 2 COMMIT MAP -->
+<section id="map">
+ <h2>Commit map</h2>
+ <p class="point">Five commits, one logical change each, in the order the design planned.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>Hash</th><th>Message</th><th>Purpose</th><th>Structure</th></tr></thead>
+  <tbody>
+   <tr><td class="m">C1</td><td><code>3f9a1c2</code></td><td><code>feat(db): add user_identities table</code></td><td>Somewhere to store a Google account per user</td><td></td></tr>
+   <tr><td class="m">C2</td><td><code>8b04e7d</code></td><td><code>feat(auth): add Google OAuth service</code></td><td>Talk to Google and check its ID token</td><td>Also adds <code>GOOGLE_HD</code>, which no task asked for</td></tr>
+   <tr><td class="m">C3</td><td><code>c51d9e0</code></td><td><code>feat(auth): sign in with external identity</code></td><td>Find, link or create the user</td><td></td></tr>
+   <tr><td class="m">C4</td><td><code>e27b6f1</code></td><td><code>feat(api): add Google sign-in routes</code></td><td>The two URLs the browser calls</td><td></td></tr>
+   <tr><td class="m">C5</td><td><code>a90c3d4</code></td><td><code>docs(auth): document Google sign-in setup</code></td><td>Setup steps for other developers</td><td></td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 3 COMMIT C1 -->
+<section id="c1" class="child" data-toc="C1 Identities table">
+ <div class="h2row"><h2><span class="id">C1</span>Identities table</h2><label class="check"><input type="checkbox" data-review="c1-3f9a1c2" checked>Reviewed</label></div>
+ <p class="point">Adds the table that links a Google account to a user, and lets users exist without a password.</p>
+ <dl class="meta">
+  <div><dt>Hash</dt><dd><code>3f9a1c2</code></dd></div>
+  <div><dt>Files</dt><dd>4 files</dd></div>
+  <div><dt>Lines</dt><dd>+96 −8</dd></div>
+ </dl>
+ <pre>feat(db): add user_identities table
+
+Google users need an identity row and may have no password, so
+password_hash becomes nullable and login treats an empty one as wrong.</pre>
+ <p class="note">Message: clear. It says why the password column changes.</p>
+ <div class="layers" aria-label="Layers this commit touches">
+  <div class="layer"><b>API handlers</b><div class="chips"><span class="chip dim">routes/auth.py</span></div></div>
+  <div class="arrow">↓ calls</div>
+  <div class="layer"><b>Services</b><div class="chips"><span class="chip ext">services/auth_service.py<small>login() treats empty hash as wrong</small></span></div></div>
+  <div class="arrow">↓ reads and writes</div>
+  <div class="layer"><b>Data</b><div class="chips"><span class="chip new">migrations/0042_user_identities.py</span><span class="chip ext">repositories/user_repo.py<small>+ 3 identity queries</small></span></div></div>
+ </div>
+ <h4>What this changes</h4>
+ <p>Before, every user had to have a password, and a user could only be found by email. After, a user can have identities from outside providers, found by provider and subject, and a user created through Google has no password. Login is unchanged for password users.</p>
+ <h4>Reading order</h4>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>How</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>migrations/0042_user_identities.py</code></td><td><code>upgrade()</code>, <code>downgrade()</code></td><td>Read</td><td>What <code>downgrade()</code> does if Google-only users exist</td></tr>
+   <tr><td class="m">2</td><td><code>repositories/user_repo.py</code></td><td><code>find_by_identity()</code>, <code>link_identity()</code>, <code>create_with_identity()</code></td><td>Read</td><td>Which index each query relies on</td></tr>
+   <tr><td class="m">3</td><td><code>services/auth_service.py</code></td><td><code>login()</code></td><td>Read</td><td>What a Google-only user sees when they try a password</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Left out: <code>tests/test_user_repo.py</code>, <code>tests/test_login.py</code>.</p>
+ <h4>Findings</h4>
+ <div class="cols">
+  <div><h4>You</h4><ul><li>The down migration fails if a Google-only user exists, because it restores <code>NOT NULL</code>. Accepted: noted in the migration.</li></ul></div>
+  <div><h4>AI</h4><ul><li>Nothing beyond yours.</li></ul></div>
+ </div>
+</section>
+
+<!-- 4 COMMIT C2 -->
+<section id="c2" class="child" data-toc="C2 Google OAuth service">
+ <div class="h2row"><h2><span class="id">C2</span>Google OAuth service</h2><label class="check"><input type="checkbox" data-review="c2-8b04e7d" checked>Reviewed</label></div>
+ <p class="point">Adds the service that builds Google's sign-in URL, swaps the code for an ID token and checks that token.</p>
+ <dl class="meta">
+  <div><dt>Hash</dt><dd><code>8b04e7d</code></dd></div>
+  <div><dt>Files</dt><dd>3 files</dd></div>
+  <div><dt>Lines</dt><dd>+212 −2</dd></div>
+ </dl>
+ <pre>feat(auth): add Google OAuth service
+
+Wraps Google's authorize and token endpoints and checks the ID token
+with google-auth, so the routes stay thin.</pre>
+ <p class="note">Message: clear, but it doesn't mention the new <code>GOOGLE_HD</code> setting.</p>
+ <figure>
+  <div class="diagram"><svg viewBox="0 0 780 404" width="780" role="img" aria-label="Sign-in journey with steps 6 and 7, the code swap and the ID token check, highlighted.">
+<defs><marker id="mc2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="mc2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 4"><line x1="90" y1="52" x2="90" y2="396"/><line x1="300" y1="52" x2="300" y2="396"/><line x1="510" y1="52" x2="510" y2="396"/><line x1="690" y1="52" x2="690" y2="396"/></g>
+<rect x="30" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="90" y="39" text-anchor="middle">Browser</text>
+<rect x="240" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="300" y="39" text-anchor="middle">Our API</text>
+<rect x="450" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="510" y="39" text-anchor="middle">Google</text>
+<rect x="630" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="690" y="39" text-anchor="middle">Database</text>
+<g class="dim"><line x1="90" y1="92" x2="298" y2="92" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="195" y="84" text-anchor="middle"><tspan font-weight="700">1 </tspan>GET /auth/google/start</text></g>
+<g class="dim"><line x1="300" y1="128" x2="92" y2="128" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="195" y="120" text-anchor="middle"><tspan font-weight="700">2 </tspan>302 → Google (state, PKCE)</text></g>
+<g class="dim"><line x1="90" y1="164" x2="508" y2="164" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="300" y="156" text-anchor="middle"><tspan font-weight="700">3 </tspan>user signs in and agrees</text></g>
+<g class="dim"><line x1="510" y1="200" x2="92" y2="200" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="300" y="192" text-anchor="middle"><tspan font-weight="700">4 </tspan>302 back with code + state</text></g>
+<g class="dim"><line x1="90" y1="236" x2="298" y2="236" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="195" y="228" text-anchor="middle"><tspan font-weight="700">5 </tspan>GET /auth/google/callback</text></g>
+<g><line x1="300" y1="272" x2="508" y2="272" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc2a)"/><text x="405" y="264" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">6 </tspan>check state; code + verifier</text></g>
+<g><line x1="510" y1="308" x2="302" y2="308" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc2a)"/><text x="405" y="300" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">7 </tspan>ID token → we verify it</text></g>
+<g class="dim"><line x1="300" y1="344" x2="688" y2="344" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="495" y="336" text-anchor="middle"><tspan font-weight="700">8 </tspan>find user by Google ID, or link by email</text></g>
+<g class="dim"><line x1="300" y1="380" x2="92" y2="380" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc2)"/><text x="195" y="372" text-anchor="middle"><tspan font-weight="700">9 </tspan>our tokens (existing helper)</text></g>
+</svg></div>
+  <figcaption>Steps 6 and 7 of the sign-in journey are this commit. The rest is faded.</figcaption>
+ </figure>
+ <h4>What this changes</h4>
+ <p>Before, the app had no way to talk to Google. After, <code>GoogleOAuth</code> builds the authorize URL with <code>state</code>, <code>nonce</code> and a PKCE challenge, swaps the code through the existing HTTP helper, and returns a checked <code>ExternalIdentity</code>. Nothing calls it yet; the routes come in C4.</p>
+ <h4>Reading order</h4>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>How</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>services/google_oauth.py</code></td><td><code>build_authorize_url()</code></td><td>Read</td><td>Which values go to Google and which stay in the cookie</td></tr>
+   <tr><td class="m">2</td><td><code>services/google_oauth.py</code></td><td><code>exchange_code()</code></td><td>Read</td><td>What happens when Google times out</td></tr>
+   <tr><td class="m">3</td><td><code>services/google_oauth.py</code></td><td><code>verify_id_token()</code></td><td>Read</td><td>Which claims are checked, and what is logged</td></tr>
+   <tr><td class="m">4</td><td><code>utils/http_client.py</code></td><td><code>post()</code></td><td>Context</td><td>Unchanged. The timeout and retry that <code>exchange_code()</code> relies on</td></tr>
+   <tr><td class="m">5</td><td><code>config/settings.py</code></td><td><code>GOOGLE_*</code> settings</td><td>Skim</td><td>Which settings are new</td></tr>
+   <tr><td class="m">6</td><td><code>requirements.txt</code></td><td></td><td>Skim</td><td><code>google-auth</code> pinned to one version</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Left out: <code>tests/test_google_oauth.py</code>.</p>
+ <h4>Findings</h4>
+ <div class="cols">
+  <div><h4>You</h4><ul><li><code>GOOGLE_HD</code> isn't in the design. See F3.</li></ul></div>
+  <div><h4>AI</h4><ul><li><span class="tag t-ext">Should fix</span> <code>verify_id_token()</code> logs the full ID token at debug level. See F2.</li></ul></div>
+ </div>
+</section>
+
+<!-- 5 COMMIT C3 -->
+<section id="c3" class="child" data-toc="C3 Sign in by identity">
+ <div class="h2row"><h2><span class="id">C3</span>Sign in by identity</h2><label class="check"><input type="checkbox" data-review="c3-c51d9e0" checked>Reviewed</label></div>
+ <p class="point">Decides which user a Google sign-in belongs to: an existing one, a linked one or a new one.</p>
+ <dl class="meta">
+  <div><dt>Hash</dt><dd><code>c51d9e0</code></dd></div>
+  <div><dt>Files</dt><dd>2 files</dd></div>
+  <div><dt>Lines</dt><dd>+134 −6</dd></div>
+ </dl>
+ <pre>feat(auth): sign in with external identity
+
+Match on the provider's subject first; link by email only when the
+provider says the email is verified.</pre>
+ <p class="note">Message: clear. It states the account-takeover rule.</p>
+ <figure>
+  <div class="diagram"><svg viewBox="0 0 760 330" width="760" role="img" aria-label="Flow C decision chart: if the Google identity exists, sign in that user. Otherwise, if no user has the email, create user and identity. If a user has the email and Google says it is verified, link and sign in. If not verified, reject.">
+    <defs><marker id="arC3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <rect x="230" y="8" width="300" height="40" fill="var(--panel)" stroke="currentColor"/><text class="in" x="380" y="33" text-anchor="middle" font-weight="700">Verified Google identity (sub, email)</text>
+    <g fill="var(--panel)" stroke="currentColor"><polygon points="245,105 380,75 515,105 380,135"/><polygon points="245,195 380,165 515,195 380,225"/><polygon points="245,285 380,255 515,285 380,315"/></g>
+    <text class="in" x="380" y="109" text-anchor="middle">Identity google + sub exists?</text>
+    <text class="in" x="380" y="199" text-anchor="middle">User with same email?</text>
+    <text class="in" x="380" y="289" text-anchor="middle">Google: email_verified?</text>
+    <g stroke="currentColor" stroke-width="1.4"><line x1="380" y1="48" x2="380" y2="73" marker-end="url(#arC3)"/><line x1="515" y1="105" x2="598" y2="105" marker-end="url(#arC3)"/><line x1="380" y1="135" x2="380" y2="163" marker-end="url(#arC3)"/><line x1="245" y1="195" x2="202" y2="195" marker-end="url(#arC3)"/><line x1="380" y1="225" x2="380" y2="253" marker-end="url(#arC3)"/><line x1="515" y1="285" x2="598" y2="285" marker-end="url(#arC3)"/><line x1="245" y1="285" x2="202" y2="285" marker-end="url(#arC3)"/></g>
+    <text x="556" y="98" text-anchor="middle">yes</text><text x="388" y="153">no</text><text x="224" y="188" text-anchor="middle">no</text><text x="388" y="243">yes</text><text x="556" y="278" text-anchor="middle">yes</text><text x="224" y="278" text-anchor="middle">no</text>
+    <rect x="600" y="85" width="150" height="40" fill="var(--panel)" stroke="currentColor"/><text class="in" x="675" y="110" text-anchor="middle">Sign in that user</text>
+    <rect x="10" y="170" width="190" height="50" fill="var(--tint)" stroke="var(--accent)" stroke-width="2"/><text class="in" x="105" y="191" text-anchor="middle">Create user + identity</text><text class="in" x="105" y="208" text-anchor="middle">in one transaction</text>
+    <rect x="600" y="262" width="150" height="46" fill="var(--panel)" stroke="currentColor"/><text class="in" x="675" y="281" text-anchor="middle">Link identity,</text><text class="in" x="675" y="298" text-anchor="middle">sign in user</text>
+    <rect x="10" y="260" width="190" height="50" fill="var(--panel)" stroke="currentColor"/><text class="in" x="105" y="281" text-anchor="middle">Reject: sign in with</text><text class="in" x="105" y="298" text-anchor="middle">password first, then link</text>
+   </svg></div>
+  <figcaption>Flow C from the design. All of it is this commit; the brick box is where F1 was found.</figcaption>
+ </figure>
+ <h4>What this changes</h4>
+ <p>Before, a user could only sign in by email and password. After, <code>sign_in_with_identity()</code> finds the user by Google's <code>sub</code>, links an existing account when the email is verified, or creates a new user, and then issues the same tokens as email login.</p>
+ <h4>Reading order</h4>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>How</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>services/auth_service.py</code></td><td><code>sign_in_with_identity()</code></td><td>Read</td><td>The order of the three checks</td></tr>
+   <tr><td class="m">2</td><td><code>repositories/user_repo.py</code></td><td><code>create_with_identity()</code></td><td>Read</td><td>What happens if the process stops halfway</td></tr>
+   <tr><td class="m">3</td><td><code>services/auth_service.py</code></td><td><code>issue_tokens()</code></td><td>Context</td><td>Unchanged. Google users must get exactly the same tokens</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Left out: <code>tests/test_sign_in_identity.py</code>.</p>
+ <h4>Findings</h4>
+ <div class="cols">
+  <div><h4>You</h4><ul><li><span class="tag t-new">Must fix</span> User and identity are inserted in two transactions. A crash between them leaves a user who can never sign in. See F1.</li></ul></div>
+  <div><h4>AI</h4><ul><li>Agreed with yours. It is also the cause of the race in the design's TP8.</li></ul></div>
+ </div>
+</section>
+
+<!-- 6 COMMIT C4 -->
+<section id="c4" class="child current" data-toc="C4 Sign-in routes">
+ <div class="h2row"><h2><span class="id">C4</span>Sign-in routes</h2><label class="check"><input type="checkbox" data-review="c4-e27b6f1">Reviewed</label></div>
+ <p class="point">Adds the two URLs the browser calls, and connects them to the service and the account match.</p>
+ <dl class="meta">
+  <div><dt>Hash</dt><dd><code>e27b6f1</code></dd></div>
+  <div><dt>Files</dt><dd>2 files</dd></div>
+  <div><dt>Lines</dt><dd>+88 −0</dd></div>
+ </dl>
+ <pre>feat(api): add Google sign-in routes
+
+Start sets the encrypted g_oauth cookie and redirects to Google;
+callback runs the four gates and ends like email login.</pre>
+ <p class="note">Message: clear.</p>
+ <figure>
+  <div class="diagram"><svg viewBox="0 0 780 404" width="780" role="img" aria-label="Sign-in journey with steps 1, 2, 5 and 9, the start and callback routes, highlighted.">
+<defs><marker id="mc4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="mc4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 4"><line x1="90" y1="52" x2="90" y2="396"/><line x1="300" y1="52" x2="300" y2="396"/><line x1="510" y1="52" x2="510" y2="396"/><line x1="690" y1="52" x2="690" y2="396"/></g>
+<rect x="30" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="90" y="39" text-anchor="middle">Browser</text>
+<rect x="240" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="300" y="39" text-anchor="middle">Our API</text>
+<rect x="450" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="510" y="39" text-anchor="middle">Google</text>
+<rect x="630" y="16" width="120" height="36" fill="var(--panel)" stroke="currentColor"/><text class="hd" x="690" y="39" text-anchor="middle">Database</text>
+<g><line x1="90" y1="92" x2="298" y2="92" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc4a)"/><text x="195" y="84" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">1 </tspan>GET /auth/google/start</text></g>
+<g><line x1="300" y1="128" x2="92" y2="128" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc4a)"/><text x="195" y="120" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">2 </tspan>302 → Google (state, PKCE)</text></g>
+<g class="dim"><line x1="90" y1="164" x2="508" y2="164" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc4)"/><text x="300" y="156" text-anchor="middle"><tspan font-weight="700">3 </tspan>user signs in and agrees</text></g>
+<g class="dim"><line x1="510" y1="200" x2="92" y2="200" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc4)"/><text x="300" y="192" text-anchor="middle"><tspan font-weight="700">4 </tspan>302 back with code + state</text></g>
+<g><line x1="90" y1="236" x2="298" y2="236" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc4a)"/><text x="195" y="228" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">5 </tspan>GET /auth/google/callback</text></g>
+<g class="dim"><line x1="300" y1="272" x2="508" y2="272" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc4)"/><text x="405" y="264" text-anchor="middle"><tspan font-weight="700">6 </tspan>check state; code + verifier</text></g>
+<g class="dim"><line x1="510" y1="308" x2="302" y2="308" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc4)"/><text x="405" y="300" text-anchor="middle"><tspan font-weight="700">7 </tspan>ID token → we verify it</text></g>
+<g class="dim"><line x1="300" y1="344" x2="688" y2="344" stroke="currentColor" stroke-width="1.4" marker-end="url(#mc4)"/><text x="495" y="336" text-anchor="middle"><tspan font-weight="700">8 </tspan>find user by Google ID, or link by email</text></g>
+<g><line x1="300" y1="380" x2="92" y2="380" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#mc4a)"/><text x="195" y="372" text-anchor="middle" fill="var(--accent)"><tspan font-weight="700">9 </tspan>our tokens (existing helper)</text></g>
+</svg></div>
+  <figcaption>Steps 1, 2, 5 and 9 are this commit: the browser-facing ends of the journey.</figcaption>
+ </figure>
+ <h4>What this changes</h4>
+ <p>Before, nothing in the app could start a Google sign-in. After, <code>/auth/google/start</code> sends the user to Google and <code>/auth/google/callback</code> brings them back, runs the checks and signs them in. This is the first commit a user can see.</p>
+ <h4>Reading order</h4>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>How</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>routes/auth.py</code></td><td><code>google_start()</code></td><td>Read</td><td>How long the cookie lives, and its flags</td></tr>
+   <tr><td class="m">2</td><td><code>routes/auth.py</code></td><td><code>google_callback()</code></td><td>Read</td><td>Which check runs before Google is called</td></tr>
+   <tr><td class="m">3</td><td><code>routes/auth.py</code></td><td><code>google_callback()</code>, error branch</td><td>Read</td><td>What the user sees, and what is logged, when a gate fails</td></tr>
+   <tr><td class="m">4</td><td><code>utils/cookies.py</code></td><td><code>set_secure_cookie()</code></td><td>Context</td><td>Unchanged. Is the cookie signed as well as encrypted?</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Left out: <code>tests/test_google_routes.py</code>.</p>
+ <div class="callout"><h4>Your turn</h4><p>Read the files above in order and share what you notice in the chat. The AI's findings appear here after yours.</p></div>
+</section>
+
+<!-- 7 COMMIT C5 -->
+<section id="c5" class="child pending" data-toc="C5 Setup docs">
+ <div class="h2row"><h2><span class="id">C5</span>Setup docs</h2><label class="check"><input type="checkbox" data-review="c5-a90c3d4">Reviewed</label></div>
+ <p class="point">Not reviewed yet. Comes after C4.</p>
+</section>
+
+<!-- 8 END-TO-END WALK -->
+<section id="walk" data-toc="End-to-end walk">
+ <div class="h2row"><h2>End-to-end walk</h2><label class="check"><input type="checkbox" data-review="walk">Reviewed</label></div>
+ <p class="point">After the last commit, follow two scenarios through the finished code. Only the lines on the path, across all commits; about 15 minutes.</p>
+ <h3>S1 New user signs up</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>From</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>routes/auth.py</code></td><td><code>google_start()</code></td><td>C4</td><td>The cookie is set before the redirect</td></tr>
+   <tr><td class="m">2</td><td><code>services/google_oauth.py</code></td><td><code>build_authorize_url()</code></td><td>C2</td><td>The same <code>state</code> goes to Google and into the cookie</td></tr>
+   <tr><td class="m">3</td><td><code>routes/auth.py</code></td><td><code>google_callback()</code></td><td>C4</td><td><code>state</code> is compared before anything else</td></tr>
+   <tr><td class="m">4</td><td><code>services/google_oauth.py</code></td><td><code>exchange_code()</code>, <code>verify_id_token()</code></td><td>C2</td><td>The callback passes the cookie's <code>nonce</code>, not one from the URL</td></tr>
+   <tr><td class="m">5</td><td><code>services/auth_service.py</code></td><td><code>sign_in_with_identity()</code></td><td>C3</td><td>Which branch a brand-new email takes</td></tr>
+   <tr><td class="m">6</td><td><code>repositories/user_repo.py</code></td><td><code>create_with_identity()</code></td><td>C1, C3</td><td>One transaction around both inserts</td></tr>
+   <tr><td class="m">7</td><td><code>services/auth_service.py</code></td><td><code>issue_tokens()</code></td><td>Existing</td><td>Same tokens and cookie as email login</td></tr>
+  </tbody>
+ </table></div>
+ <h3>S4 Forged callback</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>From</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>routes/auth.py</code></td><td><code>google_callback()</code></td><td>C4</td><td>A wrong or missing <code>state</code> stops here, before Google is called</td></tr>
+   <tr><td class="m">2</td><td><code>utils/cookies.py</code></td><td><code>read_secure_cookie()</code></td><td>Existing</td><td>A missing or tampered cookie returns nothing rather than raising</td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 9 FINDINGS -->
+<section id="findings">
+ <h2>Findings</h2>
+ <p class="point">One must-fix and two should-fix so far. Two are to fix after the review; one is to discuss.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>Tier</th><th>Finding</th><th>Where</th><th>Found by</th><th>Decision</th><th>Status</th></tr></thead>
+  <tbody>
+   <tr><td class="m">F1</td><td><span class="tag t-new">Must fix</span></td><td>User and identity are inserted in two transactions; a crash between them leaves a user who can't sign in</td><td>C3 <code>repositories/user_repo.py</code> <code>create_with_identity()</code></td><td>You</td><td>Fix after review</td><td>Open</td></tr>
+   <tr><td class="m">F2</td><td><span class="tag t-ext">Should fix</span></td><td>The full ID token is written to the debug log</td><td>C2 <code>services/google_oauth.py</code> <code>verify_id_token()</code></td><td>AI</td><td>Fix after review</td><td>Open</td></tr>
+   <tr><td class="m">F3</td><td><span class="tag t-ext">Should fix</span></td><td><code>GOOGLE_HD</code> is not in the design or the docs</td><td>C2 <code>config/settings.py</code></td><td>You</td><td>Discuss</td><td>Open</td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 10 SUMMARY -->
+<section id="summary" class="pending">
+ <h2>Summary</h2>
+ <p class="point">Written at the end: your three answers, and where your understanding changed.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>

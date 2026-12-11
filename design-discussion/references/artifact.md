@@ -1,7 +1,8 @@
 # The design artifact
 
 There is one artifact per design discussion, titled **"&lt;Feature&gt; — Design"**. It holds the
-current agreed design, and it becomes the spec.
+current agreed design, and it becomes the spec. It reads like a design document: a sidebar of
+sections on the left, one page on the right.
 
 ## Setup
 
@@ -13,7 +14,7 @@ current agreed design, and it becomes the spec.
 - **Copy the template, never retype it.** Start with a file copy of
   **`assets/design-template.html`** to the working copy (`cp`, not reading and rewriting it).
   It is an approved, fully filled example. In the copy, change only the `<title>`, the
-  `claude:search` meta and what is inside `<body>`: keep its section structure and class names,
+  `claude:search` meta and what is inside `<main>`: keep its section structure and class names,
   replace all of its content, and delete the "Sample design…" line. Never rewrite the `<head>`,
   `<style>` or `<script>`: one dropped `<style>` tag makes the whole page show its CSS as text.
 - **Check before every publish.** Run `python3 <this skill's base directory>/scripts/check_page.py
@@ -34,33 +35,75 @@ needed). Skip the guide reading and the `artifact.json` file. After every step, 
 in place and run the check on it, and tell the developer the path so they can open it in a browser. The sections, the
 template and the lifecycle below stay exactly the same.
 
+## The page shell
+
+Keep the template's shell exactly; only the content inside `<main>` changes.
+
+- **Sidebar:** `<nav class="toc" aria-label="Contents"></nav>` stays empty. The page builds it
+  from the sections: the feature name, "Design spec", the status label, the progress bar, then
+  one link per section. Never write links into it.
+- **`<main class="paper" data-kind="Design spec">`** holds the header and the sections.
+- **Header** (`<header class="doc-head">`): the `<h1>` is the feature name only. Under it, a
+  `summary` paragraph of the design in two or three sentences, then the facts row
+  (`<dl class="meta">`):
+  - **Status:** `<span class="tag t-reuse">Draft</span>`, `<span class="tag t-ext">In
+    review</span>` or `<span class="tag t-ok">Final</span>`
+  - **Progress:** `<dd data-step="N" data-steps="5">Step N of 5</dd>`; the sidebar bar reads
+    these two numbers
+  - **Repo** and **Last updated**
+- **Every section** is `<section id="…">` with an `<h2>` holding the section's name ("Problem",
+  "Current picture"…), then `<p class="point">` with its main point in one sentence, then the
+  content. The sidebar uses the `<h2>` as the link text.
+- **A section not discussed yet** is `<section id="…" class="pending">` with its `<h2>` and one
+  `point` line, such as "Not discussed yet. Comes in step 3." Nothing else. The sidebar shows it
+  greyed out.
+
+## Building blocks
+
+Use only these; the check rejects any other class and any `style=""` outside a diagram.
+
+| Block | Markup | Use for |
+|---|---|---|
+| Plain text | `p`, `ul`, `ol`, `h3` (a part of a section), `h4` (a small heading) | Most prose. No boxes around it. |
+| Two columns | `<div class="cols">` with one `div` per column | In scope / Out of scope, Chosen / Rejected, You / AI |
+| Note box | `<div class="callout">` with an `h4` | Only "Not decided yet" and similar notes that must stand out |
+| Diagram | `<figure><div class="diagram"><svg …></svg></div><figcaption>…</figcaption></figure>` | Every diagram |
+| Table | `<div class="scroll"><table class="stack"><thead>…</thead><tbody>…</tbody></table></div>` | Every table. On phones `stack` turns rows into labelled cards. |
+| Code | `<pre>`; `<span class="h">` for a file heading, `<span class="c">` for a comment | Interfaces only |
+| Labels | `<span class="tag t-new">` (new, must fix, security), `t-ext` (extend, should fix, failure), `t-reuse` (reuse, normal, edge, caveat), `t-ok` (checked, done), `t-verify` (to verify) | Status and kind |
+| Layer stack | `layers` / `layer` / `chips` / `chip` (`new`, `ext`, `dim`), with `arrow` lines between layers | Current picture, Where the change sits |
+| Rows | `<div class="rows">`, each `<div class="row"><span class="id">S1</span><div><h4>…</h4>…</div></div>` | Scenarios, tests |
+| Waves | `<div class="waves">` of `<div class="wave"><b>Wave 1</b>T1, T2</div>` | Build plan |
+| Versions | `<div class="vers">` of `<div class="ver">` | Design log |
+| Small text | `<p class="note">` | Captions, legends, "not touched" lines |
+
 ## Lifecycle
 
 | When | What changes |
 |---|---|
-| End of Step 1 | Create the artifact: header (status **Draft**) and Problem. Every other section shows a panel saying "Not yet discussed". Then introduce it in the chat (SKILL.md, "Introducing the design page"). |
+| End of Step 1 | Create the artifact: header (status **Draft**, Step 1 of 5) and Problem. Every other section is a `pending` section. Then introduce it in the chat (SKILL.md, "Introducing the design page"). |
 | End of Step 2 | Current picture |
 | During Step 3 | Recommended options, if asked for. Then Proposed design, Scenarios, Standards, Risks. |
 | Step 4 | Code design. Status becomes **In review**. |
 | Step 5 | Build plan, Test plan, Design log. On approval, status becomes **Final**. |
 
-Every update also refreshes the "Discussion" progress strip and the "Last updated" date.
+Every update also moves Progress (`data-step` and its text) and the "Last updated" date.
 
 ## Sections, in this fixed order
 
 | # | Section | Contents | Size cap |
 |---|---|---|---|
-| 0 | Header | Title, a summary paragraph of the final design, and facts: status, repo, date, decided by, progress strip | 1 paragraph |
-| 1 | Problem | Agreed problem, In scope, Out of scope, Not decided yet (the open questions; leave it out when there are none) | 4 panels |
+| 0 | Header | Title, a summary of the final design, and the facts row | 1 paragraph |
+| 1 | Problem | The agreed problem as a paragraph; In scope and Out of scope as two columns; a "Not decided yet" note box with the open questions (leave it out when there are none) | — |
 | 2 | Current picture | Layer stack of today's code, and the table of APIs involved | 1 diagram + 1 table |
-| 3 | Proposed design | An overview diagram with flow brackets. Then for each flow (A, B, C…): a diagram, "What happens", "What can go wrong". Then Key choices and Rejected. Under Key choices, a trade-off table for each open question: option, what it means, cost and risk, how hard to change later, suggested default. | 1 diagram per flow |
-| 4 | Scenarios | 3–5 cards: normal, edge, failure, security. Each card is about 3 steps plus its outcome. | 5 cards |
-| 5 | Code design | The 7 parts from `code-design.md` | — |
+| 3 | Proposed design | An overview diagram with flow brackets. Then for each flow (A, B, C…): an `h3`, a diagram, "What happens" and "What can go wrong" (`h4` each). Then Key choices: Chosen and Rejected as two columns, and for each open question a trade-off table: option, what it means, cost and risk, how hard to change later, suggested default. | 1 diagram per flow |
+| 4 | Scenarios | 3–5 rows: normal, edge, failure, security. Each row is about 3 steps plus its outcome (`p class="end"`). | 5 rows |
+| 5 | Code design | The 7 parts from `code-design.md`, each an `h3` | — |
 | 6 | Standards | Table: standard, section, how we follow it, Checked / To verify | — |
-| 7 | Risks & caveats | Must fix and should fix, each with "Fixed:", then the remaining caveats | — |
+| 7 | Risks & caveats | Table: level (Must fix, Should fix, Caveat), risk, resolution ("Fixed: …" or "Accepted: …") | — |
 | 8 | Build plan | Parallel waves, then a table: #, task, files, needs, commit message, done when. Then the build rules line. | — |
-| 9 | Test plan | Cards: ID, title, tag (the scenario or risk it covers), and a short paragraph that ends in "**Verify:** …" | 1 per scenario and per must-fix |
-| 10 | Design log | Version cards (v1 is the developer's first proposal, then v2…, then Final), then the decision table: #, decision, options considered, why, changed from, decided by | — |
+| 9 | Test plan | Rows: ID, title, tag (the scenario or risk it covers), and a short paragraph that ends in "**Verify:** …" | 1 per scenario and per must-fix |
+| 10 | Design log | Version columns (v1 is the developer's first proposal, then v2…, then Final), then the decision table: #, decision, options considered, why, changed from, decided by | — |
 
 The main sections should take about 5 minutes to read. Cut prose, never facts or decisions.
 
@@ -74,7 +117,10 @@ generic overview, then draw one diagram per flow, choosing the form that fits it
 - **Branching logic:** a decision chart
 - **Structure:** a layer map
 
-Label every arrow. Use the brick accent only for parts that are security-critical or new.
+Label every arrow. Use the brick accent only for parts that are security-critical or new. Give
+every `<svg>` a `viewBox` and a `width` equal to the viewBox width, so it shows at its natural
+size. Every id in a diagram, such as an arrowhead marker, must be unique on the page: give each
+diagram its own (`arA`, `arB`…). Add `class="dim"` to fade parts that are not the point.
 
 ## Build plan rules
 

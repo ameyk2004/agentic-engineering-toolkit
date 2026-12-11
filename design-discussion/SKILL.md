@@ -108,8 +108,8 @@ own, before any Step 2 work:
 - the link, on its own line;
 - one line on what it is: "This is our design page. Everything we decide from now on is
   written here, so it is always the current design.";
-- what is in it now (the agreed problem, and anything not decided yet), and that the other
-  sections say "Not yet discussed" and fill in as we go;
+- what is in it now (the agreed problem, and anything not decided yet), and that the sidebar
+  lists every section, with the ones still to come greyed out until we reach them;
 - one tile asking them to open it: *Opened it, continue* / *It looks broken* (fix it before
   anything else, see references/artifact.md);
 - "Next: I'll read the code this feature touches and explain how it works today."

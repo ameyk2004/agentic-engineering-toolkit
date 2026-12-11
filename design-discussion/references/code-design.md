@@ -49,6 +49,6 @@ Fill in these parts, in this order:
    signatures only, never the function bodies.
 4. **Data model changes:** columns, types, keys and indexes, and changes to existing tables
 5. **Errors:** each error, where it is raised, and what the user sees
-6. **Reuse, generalise, or leave alone:** three panels with the reasoning. This is the teaching
+6. **Reuse, generalise, or leave alone:** three short lists with the reasoning. This is the teaching
    part.
 7. **One line on what is not touched**, plus any change to existing behaviour
