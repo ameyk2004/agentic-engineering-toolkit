@@ -18,8 +18,15 @@ sections on the left, one page on the right.
   replace all of its content, and delete the "Sample design…" line. Never rewrite the `<head>`,
   `<style>` or `<script>`: one dropped `<style>` tag makes the whole page show its CSS as text.
 - **Check before every publish.** Run `python3 <this skill's base directory>/scripts/check_page.py
-  <working copy>`. Fix every problem it prints and run it again. Never publish a page that
-  fails the check.
+  <working copy>`. It compares the page with the template, checks every tag, diagram and link,
+  and, when Chrome, Chromium or Edge is installed, opens the page in a headless browser and
+  saves a screenshot, `check-page.png`, beside the working copy. Fix every problem it prints
+  and run it again. When it passes with a screenshot, look at the screenshot once before
+  publishing: the sidebar is there, nothing shows as code, and the diagrams are readable. Never
+  publish a page that fails the check.
+- **Read it back after every publish.** Call `read_artifact` with the slug and `limit: 1`. Its
+  `total_lines` must match the line count the check printed, give or take one. If it doesn't,
+  the page arrived cut off: publish the working copy again.
 - Make every change in the working copy, check it, then publish the file. The first publish uses
   `publish_files` with a title. Later updates use `publish_files` with the slug and the latest
   version. Use `edit_version` only for a few words of body text, never near the `<head>`.

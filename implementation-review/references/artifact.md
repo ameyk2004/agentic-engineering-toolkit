@@ -17,8 +17,14 @@ sidebar of sections on the left, one page on the right.
   the "Sample review…" line. Never rewrite the `<head>`, `<style>` or `<script>`: one dropped
   `<style>` tag makes the whole page show its CSS as text.
 - **Check before every publish.** Run `python3 ../design-discussion/scripts/check_page.py
-  <working copy>` (relative to this skill's base directory). Fix every problem it prints. Never
-  publish a page that fails the check.
+  <working copy>` (relative to this skill's base directory). It compares the page with the
+  template, checks every tag, diagram and link, and, when Chrome, Chromium or Edge is installed,
+  opens the page in a headless browser and saves a screenshot, `check-page.png`, beside the
+  working copy. Fix every problem it prints. When it passes with a screenshot, look at the
+  screenshot once before publishing. Never publish a page that fails the check.
+- **Read it back after every publish.** Call `read_artifact` with the slug and `limit: 1`. Its
+  `total_lines` must match the line count the check printed, give or take one. If it doesn't,
+  the page arrived cut off: publish the working copy again.
 - The first publish uses `publish_files` with a title and icon. Later updates use
   `publish_files` with the slug and the latest version.
 - **If the developer says the page looks broken,** or shows CSS or code as text: run the check,
