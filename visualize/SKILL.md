@@ -18,7 +18,9 @@ measure text and lint — you never hand-compute pixel coordinates for graphs.
 Pin the question (which flow, from where to where). Don't ask about kind or
 level up front; decide, and say what you chose in the reply's first line
 ("L1 HLD system board — say 'more detail' or 'LLD' to go deeper"). Ask only
-when the scope itself is ambiguous (two different flows match).
+when the scope itself is ambiguous (two different flows match): then ask one
+`AskUserQuestion` tile whose options each name a flow and say what its board would show.
+Before tracing a large repo, say in one line what you are about to trace.
 
 **Level = what may appear** (never more decoration — more real facts):
 

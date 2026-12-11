@@ -57,14 +57,17 @@ Keep it to about 8 lines, in this order:
    concrete "what breaks" in one sentence, with file and line.
 
 You may hold back **one** Must fix per commit, the one they are most likely to find with a
-nudge, and turn it into one of the 2 questions instead. State every other finding directly.
+nudge, and turn it into one of the 2 questions instead (on a *Quick pass* there are no
+questions, so state it directly). State every other finding directly.
 Put the held-back finding on the card only after they have answered.
 
-## Questions after each commit
+## Questions after each commit (Deep dive only)
 
-Ask 2 multiple-choice questions about *why* the code works as it does, not trivia. For example:
+On a *Deep dive*, ask 2 multiple-choice questions about *why* the code works as it does, not
+trivia. Each question names the file or function it is about, so it makes sense on its own. For
+example:
 - "Why does the callback check `state` before calling Google?"
 - "What would happen if this ran outside a transaction?"
 
-Use 3–4 options, one of them correct, and always add *Skip*. When an answer is wrong, explain
+Use 2–3 options, one of them correct, and always add *Skip*. When an answer is wrong, explain
 the right one in 1–2 lines with the file.

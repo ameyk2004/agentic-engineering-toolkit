@@ -16,11 +16,22 @@ reads the code and leads. You set up each commit so it is easy to read, then cat
 problems they missed.** The output is one Claude artifact, "&lt;Feature&gt; — Review". You do not
 run the test suite; this skill is about reading and understanding the code.
 
+**How it should feel.** The developer always knows where we are (which commit, how many are
+left), why you are asking, and what happens next. They read and decide; the chat stays short and
+the detail lives in the review page.
+
 ## Ground rules
 
 1. **Short chat, rich artifact.** Each chat reply is about 8 lines or fewer (tables don't count)
    plus at most **one** `AskUserQuestion` call. One call can hold up to 2 questions, each with
-   2–4 options. Detail goes into the artifact. Don't narrate code line by line.
+   2–4 options in total. Detail goes into the artifact. Don't narrate code line by line.
+   - **Every question stands on its own.** The question dialog can hide your earlier text, so
+     each question names the commit, file or finding it is about. Every option says what
+     choosing it leads to.
+   - **"Not sure yet" is always allowed** on a question about a fact or a decision. The item is
+     then recorded as *Discuss* and comes back at the wrap-up, never guessed.
+   - **Show it, then ask.** Never ask for a decision on something not shown in this reply: the
+     findings, the proposed commit split, the list of fixes.
 2. **The developer reads first.** Before they share their notes, give pointers to *where* to
    look, never the answer.
 3. **Real issues only.** Raise only what `references/review-guide.md` counts as real. No nits:
@@ -31,6 +42,19 @@ run the test suite; this skill is about reading and understanding the code.
    so a review never restarts. The exception is a must-fix that changes the design: pause and
    ask *Back to design-discussion / Continue review first*.
 6. **Plain words.** Explain a technical term in a few words the first time it appears.
+7. **Signpost every reply.** Start with one line: `**Quick map**`, `**Commit 2 of 5 · <commit
+   subject>**` or `**Wrap-up**`. When you wait for the developer, end with one line on what
+   happens after they answer. Before long work (reading the diff, writing cards), say in one
+   line what you are about to do.
+
+## Starting
+
+- Look for an earlier review of this branch in `~/.claude/implementation-review/*/artifact.json`.
+  If there is one, ask: *Continue it* (pick up at the first commit not yet reviewed) / *Start
+  fresh*.
+- Open with at most 3 lines: you will map the branch against its design, then go through it one
+  commit at a time (they read first, you add what they missed), then wrap up with a verdict. Say
+  that *next* and *skip* work at any time.
 
 ## Flow
 
@@ -39,8 +63,12 @@ run the test suite; this skill is about reading and understanding the code.
 whole diff once, so you know the full change. Look for the feature's design artifact in
 `~/.claude/design-discussion/*/artifact.json` and read it with `read_artifact`. If you find
 none, say in one line "No design found. Paste its link if there is one." Don't use a tile for
-this. Create the review artifact (`references/artifact.md`). Then show two short
-tables:
+this. Create the review artifact (`references/artifact.md`) and introduce it in a reply of its
+own: the link on its own line; one line on what it is ("This is our review page: every commit
+card, finding and the final verdict go here"); what is in it now; then one tile: *Opened it,
+show the map* / *It looks broken* (fix it first, see `references/artifact.md`).
+
+In the next reply, show two short tables:
 - **Design check**, only if a design exists. Each planned item is *Done (commit)*, *Missing*
   or *Different*. Anything built that wasn't planned is *Extra*.
 - **Commit map.** One line per commit. Flag only real structure problems: a commit that mixes
@@ -48,35 +76,53 @@ tables:
   tiny unrelated change, such as a typo fix, gets a one-line structure note and is never a
   tiered finding.
 
-Then ask one tile: *Start review / Fix structure first / Review as logical units*.
+Then ask one tile:
+- *Start review*: go through the commits as they are, in order.
+- *Fix structure first*: you propose a cleaner commit split, and nothing changes until they
+  approve it.
+- *Review as logical units*: group the changes by purpose and review those instead of commits.
 - *Fix structure first:* propose the new commit split. On approval, restructure on a backup
   branch, then start the review.
 - *Logical units:* group the changes into units and review those instead of commits.
 
-Each item marked *Missing*, *Different* or *Extra* becomes a question in a later reply: was
-it an intended change, or is it a finding?
+Each item marked *Missing*, *Different* or *Extra* becomes a question in a later reply:
+*Intended change* (record it as a design change) / *It's a finding* (add it to the findings) /
+*Not sure yet* (record it as *Discuss*).
 
 **2. Commit by commit (the core).** For each commit, in order:
 1. Write its card in the artifact: the commit message, a flow diagram, a paragraph on what it
    adds or changes, and the reading order (see `references/artifact.md`).
-2. In chat, give 2–3 lines on what this commit does, then a tile: *Quick pass* (main logic
-   only), *Deep dive* (every file in the reading order) or *Skip commit*.
+2. In chat, give 2–3 lines on what this commit does and point to its card, then a tile:
+   *Quick pass* (read the main logic only, no questions after), *Deep dive* (read every file in
+   the reading order, then 2 short questions on the tricky parts) or *Skip commit* (mark it
+   unreviewed and move on).
 3. The developer reads the code in their editor and replies with notes, or *Looks fine*.
-4. Respond briefly: *"You caught X. I'd add Y."* Use `references/review-guide.md`. The same
-   reply carries the 2 questions about the commit, each with a *Skip* option, as one tile call.
-5. In the next reply, give the explanations for the answers, then the findings tile: *Fix after
-   review / Accept / Discuss*. Then update the card with both sets of findings.
+4. Respond briefly: *"You caught X. I'd add Y."* Use `references/review-guide.md`. On a
+   *Deep dive*, the same reply carries the 2 questions about the commit, each with a *Skip*
+   option, as one tile call. On a *Quick pass*, there are no questions: go to step 5 in this
+   reply.
+5. Give the explanations for any answers, list the findings for this commit, then the findings
+   tile, one question per finding, naming it: *Fix after review* (collected for the wrap-up) /
+   *Accept* (keep it, note the risk on the card) / *Discuss* (not sure yet; it comes back at the
+   wrap-up). Then update the card with both sets of findings, and end with "Next: commit N+1".
 
 **3. Wrap-up.**
-1. List the collected fixes and structure notes, and apply them only after the developer
-   approves. Each fix is its own commit, or a fixup into the commit it belongs to.
+1. Settle every *Discuss* item first. Then show the full list of collected fixes and
+   structure notes, and apply them only after the developer approves. Each fix is its own
+   commit, or a fixup into the commit it belongs to.
 2. Ask the developer to answer three questions in their own words: what changed, why it is
    safe, and what happens if it is wrong.
 3. Record those answers in the artifact and set the verdict: **Ready** or **Needs fixes**.
+   End with the link and the next step: open or update the merge request, or fix the listed
+   items first.
 
 ## Red flags: stop and correct
 
 - A chat reply longer than about 8 lines, or more than one tile in a reply
+- A reply with no signpost line, or one that waits without saying what happens next
+- A question that would not make sense to someone who sees only the question dialog
+- Questions after a *Quick pass*, or a decision asked on findings not shown in this reply
+- The review page created without introducing it, or published without passing the page check
 - Giving your findings before the developer has shared theirs
 - A finding about style, formatting or taste
 - A reading order that starts with helpers or utilities

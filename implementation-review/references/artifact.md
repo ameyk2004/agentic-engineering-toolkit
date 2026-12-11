@@ -7,14 +7,22 @@ review goes, so it is always the current state.
 
 - Before the first publish in a session, read the claude-artifacts `guide` on these topics:
   `pages`, `design` and `diagrams`.
-- **Use the same look as design-discussion.** Copy the `<head>` and `<style>` from
-  `../design-discussion/assets/design-template.html` (relative to this skill's base directory).
-  Reuse its classes: `band`, `wrap`, `panel`, `cols`, `diagram`, `stack` tables, `tag`, `chip`,
-  `layers`, `risk`. Then write the sections below.
 - Keep the working copy at `~/.claude/implementation-review/<feature-slug>/index.html`. Store
   the slug and latest version in `artifact.json` beside it.
+- **Use the same look as design-discussion, by copying, never retyping.** Start with a file
+  copy (`cp`) of `../design-discussion/assets/design-template.html` (relative to this skill's
+  base directory) to the working copy. In the copy, change only the `<title>`, the
+  `claude:search` meta and what is inside `<body>`: replace the body with the sections below,
+  reusing its classes (`band`, `wrap`, `panel`, `cols`, `diagram`, `stack` tables, `tag`,
+  `chip`, `layers`, `risk`). Never rewrite the `<head>`, `<style>` or `<script>`: one dropped
+  `<style>` tag makes the whole page show its CSS as text.
+- **Check before every publish.** Run `python3 ../design-discussion/scripts/check_page.py
+  <working copy>` (relative to this skill's base directory). Fix every problem it prints. Never
+  publish a page that fails the check.
 - The first publish uses `publish_files` with a title and icon. Later updates use
   `publish_files` with the slug and the latest version.
+- **If the developer says the page looks broken,** or shows CSS or code as text: run the check,
+  fix what it finds, publish again, and give the link again before going on.
 
 ## Sections, in this order
 

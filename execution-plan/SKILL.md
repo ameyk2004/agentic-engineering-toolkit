@@ -14,6 +14,30 @@ Turn an agreed design into a short plan, then build it with agents, one logical 
 time. **The plan follows the design; it never invents design decisions.** The plan is a markdown
 file in the session scratchpad, never in the repo.
 
+**How it should feel.** The developer always knows where we are, why you are asking, and what
+happens next, and approves only what they have seen.
+
+## Ground rules
+
+1. **Signpost every reply.** Start with one line, such as `**Stage 2 of 3 · Plan**` (the stages
+   are Read the design, Plan, Build). When you wait for the developer, end with one line on what
+   happens after they answer. Before long work (reading the repo, running agents, running
+   tests), say in one line what you are about to do and roughly how long it takes.
+2. **Questions are tiles that stand on their own.** Use `AskUserQuestion`, one call per reply,
+   at most 2 questions per call, 2–4 options in total. The question dialog can hide your earlier
+   text, so each question says what it is about and why it matters for the build. Every option
+   says what choosing it leads to. A question about a fact or a decision always has a *Not sure
+   yet* option: the task it affects is then built with a safe default that is marked as
+   provisional in the plan, or held back if no safe default exists.
+3. **Show it, then ask.** Never ask for approval of something the developer has not seen in this
+   reply. Show the plan itself in the chat (below), and put its commit table in the *Approve &
+   build* option's `preview` so it stays visible while the question is open.
+4. **Plain words, short chat.** Short sentences; explain a term the first time it appears. Keep
+   replies to about 10 lines, not counting the plan shown for approval.
+
+Start with at most 3 lines: you will read the design, write a short plan of commits for the
+developer to approve, and only then let agents build it, one commit per task.
+
 ## 1. Read the design
 
 - If a design is already in this conversation, for example from design-discussion, use it
@@ -21,7 +45,8 @@ file in the session scratchpad, never in the repo.
 - Otherwise use what the developer points to:
   - an artifact link: read it with `read_artifact`
   - any `.md` file: read it
-  - nothing given: look in `~/.claude/design-discussion/*/artifact.json` and ask which one
+  - nothing given: look in `~/.claude/design-discussion/*/artifact.json` and ask which one, with a
+    tile listing each design by name and a *Paste a link instead* option
 - Read the repo enough to know three things:
   - the default branch
   - the test command, from `package.json` scripts, `pytest`, `go test`, a `Makefile` or CI config
@@ -95,10 +120,15 @@ How to fill in each column:
   - **Haiku:** mechanical work: config, docs, simple migrations, renames
 
 If there are open questions, write the full draft first and mark the rows they affect. Then ask
-them in one `AskUserQuestion` call: at most 4 questions, each with 2–4 options. Update the
-plan with the answers.
+them as tiles, 2 per reply, the ones that block the most tasks first. Update the plan with the
+answers.
 
-When no open questions remain, ask one tile: *Approve & build / Change something / Save only*.
+When no open questions remain, **show the plan in the chat**: the phases in one line each
+(which tasks run in parallel), the commit table (#, commit message, tests, model, done when),
+and any task built on a provisional default. Then ask one tile:
+- *Approve & build*: agents start on phase 1, and nothing is committed until a phase passes.
+- *Change something*: say what to change, and the plan is updated and shown again.
+- *Save only*: keep the plan file to build later, with nothing built now.
 
 ## 3. Build (only after "Approve & build")
 
@@ -119,8 +149,11 @@ When no open questions remain, ask one tile: *Approve & build / Change something
 4. **Commit in plan order.** One commit per task, staging only that task's files:
    `git add <files>` then `git commit -m "<subject>" -m "<body>"`, with no trailers.
 5. **Test.** Run the test command once per phase. Reply with a short summary: each commit's
-   short hash and message, and the test result.
-6. **On failure,** stop and ask: *Fix with an agent / I'll fix it / Stop here*.
+   short hash and message, the test result, and "Next: phase N" (or "All phases done").
+6. **On failure,** stop. First show what failed: the task, the failing test or error in a few
+   lines, and your best reading of the cause. Then ask: *Fix with an agent* (a new agent gets
+   the error and the task row) / *I'll fix it* (you wait, then rerun the tests) / *Stop here*
+   (commits so far stay; nothing else runs).
 
 When every phase is done, give the commit list and suggest `/engineering:implementation-review`
 to review the work together.
@@ -130,5 +163,8 @@ to review the work together.
 - The plan adds behaviour, files or decisions that are not in the design.
 - One commit mixes purposes, or two tasks in the same phase touch the same file.
 - A commit message carries an AI attribution trailer.
-- Building starts before "Approve & build".
+- Building starts before "Approve & build", or approval is asked for a plan not shown in the chat.
+- A reply has no stage line, or waits for the developer without saying what happens next.
+- A question that would not make sense to someone who sees only the question dialog, or a
+  fact or decision question with no *Not sure yet* option.
 - The plan file is written inside the repo.
