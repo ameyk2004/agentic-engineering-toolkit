@@ -1,5 +1,20 @@
 # How to review a commit
 
+## The method: picture, then diffs in order, then one walk
+
+Reading only a commit's diff shows the changed lines but not what calls them, what runs before
+and after, or the unchanged code they rely on. Following the whole flow for every commit is too
+much reading, and early commits often have no caller yet. So the review uses each where it is
+strong, and the review page's "How to review this branch" box says the same:
+
+1. **Picture first.** The commit map, and each commit's diagram before its code, show where the
+   change sits in the journey.
+2. **Each commit's diff, in the reading order below.** Close reading where the logic is, a skim
+   for the rest, and at most two stops of unchanged code for context.
+3. **One end-to-end walk at the end.** Two scenarios through the finished code, across all
+   commits (see the last section). Problems between commits show up here, once, instead of in
+   every commit.
+
 ## Reading order: top-down, business logic first
 
 Understand *what the commit does* before *how the small pieces work*.
@@ -14,14 +29,20 @@ Understand *what the commit does* before *how the small pieces work*.
 5. **Config, wiring and docs:** skim.
 
 Leave tests out of the reading order. Skip generated files, lockfiles and formatting-only
-changes, and say that you skipped them.
+changes. Name everything left out in one "Left out:" line under the table.
 
 For each stop in the reading order, give:
-- the file, plus the function or rough line range
-- one line of *what to look for here*, as a pointer and not an answer. For example: "What has
-  already happened by the time `state` is compared?"
+- **File:** the full path from the repo root, never just a function or class name
+- **Function:** the function, or a rough line range
+- **How:**
+  - *Read*: logic to read closely (stops 1–3)
+  - *Skim*: config, wiring, docs and dependency files (stop 5)
+  - *Context*: unchanged code the change relies on, such as an existing helper it calls. At
+    most two per commit, and only when the change can't be understood without it.
+- **Look for:** one line, as a pointer and not an answer. For example: "What has already
+  happened by the time `state` is compared?"
 
-*Quick pass* covers stops 1–2. *Deep dive* covers all of them.
+*Quick pass* covers the *Read* stops. *Deep dive* covers every stop, *Context* included.
 
 ## What counts as a real issue
 
@@ -71,3 +92,19 @@ example:
 
 Use 2–3 options, one of them correct, and always add *Skip*. When an answer is wrong, explain
 the right one in 1–2 lines with the file.
+
+## The end-to-end walk
+
+After the last commit, pick two scenarios: the main path, and the failure most likely to hurt.
+Take them from the design's scenarios when there is a design. For each, list the stops in the
+order the code runs in the finished branch: file, function, the commit that added or changed it
+(or *Existing* for unchanged code), and one line of what to look for. Keep to the lines on the
+path: about 6–8 stops for the main path and 2–4 for the failure, about 15 minutes in all.
+
+Point the *look for* lines at what reading one commit at a time can't show:
+- a check that ends up in the wrong order once the commits are combined
+- a value passed from one commit's code to another's with a different meaning
+- a transaction, timeout or error handling that one commit relies on and another drops
+
+Handle the developer's notes on the walk like a commit's: agree, correct, add (see "Responding
+after the developer's notes"). Its findings go in the Findings table with "Walk S1" as where.

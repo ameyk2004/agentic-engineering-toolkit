@@ -43,7 +43,7 @@ the detail lives in the review page.
    ask *Back to design-discussion / Continue review first*.
 6. **Plain words.** Explain a technical term in a few words the first time it appears.
 7. **Signpost every reply.** Start with one line: `**Quick map**`, `**Commit 2 of 5 · <commit
-   subject>**` or `**Wrap-up**`. When you wait for the developer, end with one line on what
+   subject>**`, `**End-to-end walk**` or `**Wrap-up**`. When you wait for the developer, end with one line on what
    happens after they answer. Before long work (reading the diff, writing cards), say in one
    line what you are about to do.
 
@@ -52,9 +52,9 @@ the detail lives in the review page.
 - Look for an earlier review of this branch in `~/.claude/implementation-review/*/artifact.json`.
   If there is one, ask: *Continue it* (pick up at the first commit not yet reviewed) / *Start
   fresh*.
-- Open with at most 3 lines: you will map the branch against its design, then go through it one
-  commit at a time (they read first, you add what they missed), then wrap up with a verdict. Say
-  that *next* and *skip* work at any time.
+- Open with at most 3 lines: you will map the branch against its design, go through it one
+  commit at a time (they read first, you add what they missed), follow two scenarios through the
+  finished code, then wrap up with a verdict. Say that *next* and *skip* work at any time.
 
 ## Flow
 
@@ -63,10 +63,12 @@ the detail lives in the review page.
 whole diff once, so you know the full change. Look for the feature's design artifact in
 `~/.claude/design-discussion/*/artifact.json` and read it with `read_artifact`. If you find
 none, say in one line "No design found. Paste its link if there is one." Don't use a tile for
-this. Create the review artifact (`references/artifact.md`) and introduce it in a reply of its
-own: the link on its own line; one line on what it is ("This is our review page: every commit
-card, finding and the final verdict go here"); what is in it now; then one tile: *Opened it,
-show the map* / *It looks broken* (fix it first, see `references/artifact.md`).
+this. Create the review artifact (`references/artifact.md`), give it its storage for the
+*Reviewed* ticks (same file), and introduce it in a reply of its own: the link on its own line;
+one line on what it is ("This is our review page: every commit, finding and the final verdict
+go here"); what is in it now; that its "How to review this branch" box explains the method, and
+that they can tick *Reviewed* on each commit; then one tile: *Opened it, show the map* / *It
+looks broken* (fix it first, see `references/artifact.md`).
 
 In the next reply, show two short tables:
 - **Design check**, only if a design exists. Each planned item is *Done (commit)*, *Missing*
@@ -79,34 +81,43 @@ In the next reply, show two short tables:
 Then ask one tile:
 - *Start review*: go through the commits as they are, in order.
 - *Fix structure first*: you propose a cleaner commit split, and nothing changes until they
-  approve it.
+  approve it. On approval, restructure on a backup branch, then start the review.
 - *Review as logical units*: group the changes by purpose and review those instead of commits.
-- *Fix structure first:* propose the new commit split. On approval, restructure on a backup
-  branch, then start the review.
-- *Logical units:* group the changes into units and review those instead of commits.
 
 Each item marked *Missing*, *Different* or *Extra* becomes a question in a later reply:
 *Intended change* (record it as a design change) / *It's a finding* (add it to the findings) /
 *Not sure yet* (record it as *Discuss*).
 
 **2. Commit by commit (the core).** For each commit, in order:
-1. Write its card in the artifact: the commit message, a flow diagram, a paragraph on what it
-   adds or changes, and the reading order (see `references/artifact.md`).
-2. In chat, give 2–3 lines on what this commit does and point to its card, then a tile:
-   *Quick pass* (read the main logic only, no questions after), *Deep dive* (read every file in
-   the reading order, then 2 short questions on the tricky parts) or *Skip commit* (mark it
-   unreviewed and move on).
-3. The developer reads the code in their editor and replies with notes, or *Looks fine*.
-4. Respond briefly: *"You caught X. I'd add Y."* Use `references/review-guide.md`. On a
+1. Read the developer's ticks (`references/artifact.md`, "Reviewed ticks"). If they ticked this
+   commit before you covered it, ask one tile: *Discuss it now* / *Done, move on*.
+2. Write its section in the artifact: the commit message, a flow diagram, a paragraph on what it
+   adds or changes, and the reading order with full file paths (see `references/artifact.md`
+   and `references/review-guide.md`).
+3. In chat, give 2–3 lines on what this commit does and point to its section, then a tile:
+   *Quick pass* (the *Read* files only, no questions after), *Deep dive* (every file in the
+   reading order, *Context* included, then 2 short questions on the tricky parts) or *Skip
+   commit* (leave it unticked and move on).
+4. The developer reads the code in their editor and replies with notes, or *Looks fine*.
+5. Respond briefly: *"You caught X. I'd add Y."* Use `references/review-guide.md`. On a
    *Deep dive*, the same reply carries the 2 questions about the commit, each with a *Skip*
-   option, as one tile call. On a *Quick pass*, there are no questions: go to step 5 in this
+   option, as one tile call. On a *Quick pass*, there are no questions: go to step 6 in this
    reply.
-5. Give the explanations for any answers, list the findings for this commit, then the findings
+6. Give the explanations for any answers, list the findings for this commit, then the findings
    tile, one question per finding, naming it: *Fix after review* (collected for the wrap-up) /
-   *Accept* (keep it, note the risk on the card) / *Discuss* (not sure yet; it comes back at the
-   wrap-up). Then update the card with both sets of findings, and end with "Next: commit N+1".
+   *Accept* (keep it, note the risk in its section) / *Discuss* (not sure yet; it comes back at
+   the wrap-up). Then update the section with both sets of findings, tick its *Reviewed* box
+   (`checked`), and end with "Next: commit N+1".
 
-**3. Wrap-up.**
+**3. End-to-end walk.** After the last commit, write the walk section: two scenarios, the main
+path and the failure most likely to hurt, each as its stops in the order the code runs, across
+all commits (`references/review-guide.md`, "The end-to-end walk"). In chat, say in 2 lines what
+the walk is for (problems between commits show up here) and point to it, then a tile: *Walk it
+now* (about 15 minutes; they share notes as for a commit) / *Skip the walk* (it stays unticked
+and the wrap-up says so). Respond to their notes as for a commit, add any findings, and tick the
+walk's box.
+
+**4. Wrap-up.**
 1. Settle every *Discuss* item first. Then show the full list of collected fixes and
    structure notes, and apply them only after the developer approves. Each fix is its own
    commit, or a fixup into the commit it belongs to.
@@ -125,5 +136,7 @@ Each item marked *Missing*, *Different* or *Extra* becomes a question in a later
 - The review page created without introducing it, or published without passing the page check
 - Giving your findings before the developer has shared theirs
 - A finding about style, formatting or taste
-- A reading order that starts with helpers or utilities
+- A reading order that starts with helpers or utilities, names a function without its file's
+  full path, or has more than two *Context* stops
+- Going to the wrap-up without offering the end-to-end walk
 - Running the test suite, or editing code before the wrap-up

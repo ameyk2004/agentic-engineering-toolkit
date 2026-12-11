@@ -30,6 +30,19 @@ sidebar of sections on the left, one page on the right.
 - **If the developer says the page looks broken,** or shows CSS or code as text: run the check,
   fix what it finds, publish again, and give the link again before going on.
 
+## Reviewed ticks
+
+The *Reviewed* box on each commit lets the developer tick it on the page. The page saves the
+ticks in its own storage, so they survive a republish and you can read them:
+- Right after the first publish, call `read_declaration` for the slug, then
+  `declare_capabilities` with `{"db": {}}` and the version it returned. Store the version this
+  returns in `artifact.json`: it is now the latest version.
+- Before each commit, call `db_list` with the slug and the collection `reviewed`. Each document's
+  id is a `data-review` key, and its data says `done: true` or `false`. A tick on the page wins
+  over the `checked` you wrote.
+- If declaring fails, or there is no artifact tool, the ticks stay in the developer's browser
+  only: go by what they say in the chat.
+
 ## The page shell
 
 Keep the template's shell exactly; only the content inside `<main>` changes.
