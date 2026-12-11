@@ -41,9 +41,9 @@ Every update also refreshes the "Discussion" progress strip and the "Last update
 | # | Section | Contents | Size cap |
 |---|---|---|---|
 | 0 | Header | Title, a summary paragraph of the final design, and facts: status, repo, date, decided by, progress strip | 1 paragraph |
-| 1 | Problem | Agreed problem, In scope, Out of scope | 3 panels |
+| 1 | Problem | Agreed problem, In scope, Out of scope, Not decided yet (the open questions; leave it out when there are none) | 4 panels |
 | 2 | Current picture | Layer stack of today's code, and the table of APIs involved | 1 diagram + 1 table |
-| 3 | Proposed design | An overview diagram with flow brackets. Then for each flow (A, B, C…): a diagram, "What happens", "What can go wrong". Then Key choices and Rejected. | 1 diagram per flow |
+| 3 | Proposed design | An overview diagram with flow brackets. Then for each flow (A, B, C…): a diagram, "What happens", "What can go wrong". Then Key choices and Rejected. Under Key choices, a trade-off table for each open question: option, what it means, cost and risk, how hard to change later, suggested default. | 1 diagram per flow |
 | 4 | Scenarios | 3–5 cards: normal, edge, failure, security. Each card is about 3 steps plus its outcome. | 5 cards |
 | 5 | Code design | The 7 parts from `code-design.md` | — |
 | 6 | Standards | Table: standard, section, how we follow it, Checked / To verify | — |
@@ -75,7 +75,8 @@ These rules go in the artifact for whoever builds it:
 
 ## "Decided by" values
 
-Use exactly one of: `You`, `You chose from N options`, `You, after review`.
+Use exactly one of: `You`, `You chose from N options`, `You, after review`, `Open, default used`.
+An open question that the developer settles later moves to one of the first three.
 
 ## Never put in the artifact
 

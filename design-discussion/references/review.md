@@ -59,7 +59,7 @@ Leave out naming, style, formatting, personal preference, and scale far beyond w
 Write each finding in this shape:
 - **Tier, and a title of 5 words or fewer**
 - **What breaks:** a concrete scenario in 1–2 sentences ("An attacker who…", "If two requests…")
-- **Fix options:** ask with a tile, for example *(a) fix A (b) fix B (c) Keep as is and accept the risk*
+- **Fix options:** ask with a tile, for example *(a) fix A (b) fix B (c) Keep as is and accept the risk (d) Not sure yet*
 
 If you are not sure a finding is real, say so in the finding.
 
