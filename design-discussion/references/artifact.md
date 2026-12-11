@@ -10,25 +10,35 @@ current agreed design, and it becomes the spec.
 - Keep the working copy at `~/.claude/design-discussion/<feature-slug>/index.html`. Store the
   artifact's slug and latest version in `artifact.json` beside it, so a later session can pick
   the discussion up again.
-- Start from **`assets/design-template.html`**. It is an approved, fully filled example. Keep
-  its CSS, its section structure and its class names, and replace all of its content. Delete the
-  "Sample design…" line.
-- The first publish uses `publish_files` with a title. Later updates use `publish_files` with
-  the slug and the latest version, or `edit_version` for small changes.
+- **Copy the template, never retype it.** Start with a file copy of
+  **`assets/design-template.html`** to the working copy (`cp`, not reading and rewriting it).
+  It is an approved, fully filled example. In the copy, change only the `<title>`, the
+  `claude:search` meta and what is inside `<body>`: keep its section structure and class names,
+  replace all of its content, and delete the "Sample design…" line. Never rewrite the `<head>`,
+  `<style>` or `<script>`: one dropped `<style>` tag makes the whole page show its CSS as text.
+- **Check before every publish.** Run `python3 <this skill's base directory>/scripts/check_page.py
+  <working copy>`. Fix every problem it prints and run it again. Never publish a page that
+  fails the check.
+- Make every change in the working copy, check it, then publish the file. The first publish uses
+  `publish_files` with a title. Later updates use `publish_files` with the slug and the latest
+  version. Use `edit_version` only for a few words of body text, never near the `<head>`.
+- **If the developer says the page looks broken,** or shows CSS or code as text: run the check
+  on the working copy, fix what it finds (usually a missing `<style>` tag), publish again, and
+  give the link again before going on.
 
 ### No artifact tool?
 
 If no `publish_files`, `edit_version` or claude-artifacts `guide` tool is available, do not stop.
-Write the same HTML to `docs/design/<feature-slug>.html` in the repo (create the folder if
-needed). Skip the guide reading and the `artifact.json` file. After every step, rewrite that file
-in place, and tell the developer the path so they can open it in a browser. The sections, the
+Copy the template to `docs/design/<feature-slug>.html` in the repo (create the folder if
+needed). Skip the guide reading and the `artifact.json` file. After every step, update that file
+in place and run the check on it, and tell the developer the path so they can open it in a browser. The sections, the
 template and the lifecycle below stay exactly the same.
 
 ## Lifecycle
 
 | When | What changes |
 |---|---|
-| End of Step 1 | Create the artifact: header (status **Draft**) and Problem. Every other section shows a panel saying "Not yet discussed". |
+| End of Step 1 | Create the artifact: header (status **Draft**) and Problem. Every other section shows a panel saying "Not yet discussed". Then introduce it in the chat (SKILL.md, "Introducing the design page"). |
 | End of Step 2 | Current picture |
 | During Step 3 | Recommended options, if asked for. Then Proposed design, Scenarios, Standards, Risks. |
 | Step 4 | Code design. Status becomes **In review**. |
