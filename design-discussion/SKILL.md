@@ -1,12 +1,9 @@
 ---
 name: design-discussion
 description: >-
-  Use when a developer wants to plan, think through or design a new feature, change or system
-  before building it, and wants to stay the author of the design instead of accepting an
-  AI-proposed one. Examples: "let's design X", "help me plan this feature", "discuss the design
-  for…", "review my design", "I want to understand this before we build it", "/engineering:design-discussion".
-  Ends at an approved design spec. Not for writing the code, and not for testing or reviewing
-  code that is already written.
+  Use when a developer wants to design or plan a feature, change or system before building it
+  and stay the author of the design: "let's design X", "help me plan this", "review my design".
+  Ends at an approved spec. Not for writing or reviewing code.
 ---
 
 # Design Discussion

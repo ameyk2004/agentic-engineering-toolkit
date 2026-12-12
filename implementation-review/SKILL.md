@@ -1,12 +1,9 @@
 ---
 name: implementation-review
 description: >-
-  Use when a feature has been built and the developer wants to review what was implemented
-  before merging, by reading the branch, merge request or pull request commit by commit and
-  checking it against the design. Examples: "review my branch", "let's review this MR / PR",
-  "walk me through these commits", "review the implementation", "check this against the design",
-  "/engineering:implementation-review". The developer reads the code; AI guides and catches
-  real issues. Not for designing a feature, and not for writing code.
+  Use when a built branch, MR or PR should be reviewed before merging, commit by commit against
+  its design, with the developer reading the code: "review my branch", "review this MR / PR",
+  "check this against the design". Not for designing or writing code.
 ---
 
 # Implementation Review

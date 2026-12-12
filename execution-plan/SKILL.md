@@ -1,11 +1,9 @@
 ---
 name: execution-plan
 description: >-
-  Use when a feature design is ready and the developer wants to turn it into a build: a short
-  implementation plan of logical commits, then agents that build it. Examples: "plan the
-  implementation", "make an execution plan from this design", "let's build this design", "turn
-  the spec into commits", "/engineering:execution-plan". Takes a design-discussion artifact, an
-  artifact link or any markdown design. Not for designing the feature or reviewing finished code.
+  Use when a design is ready to build: turn it into a short plan of logical commits, then build
+  it with agents. "plan the implementation", "let's build this design", "turn the spec into
+  commits". Not for designing or reviewing.
 ---
 
 # Execution Plan

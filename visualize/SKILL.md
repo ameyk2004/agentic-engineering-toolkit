@@ -1,6 +1,6 @@
 ---
 name: visualize
-description: Use when the user says /visualize, or asks to visualize, diagram, draw, map out or "show me" a flow, request path, API call chain, data flow, system design, architecture, cloud or Kubernetes deployment, data pipeline, state machine, or how the components of a codebase connect — including "explain the flow of X" in a repo and "design X" system-design questions. Produces an editable Excalidraw board (.excalidraw + PNG) in a clean hand-drawn whiteboard style, never generic AI-looking boxes.
+description: Use to visualize, diagram, draw or "show me" a flow, request path, call chain, data flow, architecture, system design, deployment, pipeline or state machine, including "explain the flow of X" in a repo and "design X" questions. Makes an editable Excalidraw board (.excalidraw + PNG).
 ---
 
 # visualize
