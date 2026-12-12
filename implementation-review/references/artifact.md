@@ -72,7 +72,7 @@ Keep the template's shell exactly; only the content inside `<main>` changes.
 
 | # | Section | Contents |
 |---|---|---|
-| 1 | Design check (`id="design-check"`) | Table: planned item, status, commit, note. Status is *Done* (`t-ok`), *Missing* or *Different* (`t-new`), *Extra* (`t-verify`) or *Not reviewed* (`t-reuse`). Omit this section if there is no design. |
+| 1 | Design check (`id="design-check"`) | Table: planned item, status, commit, note. Status is *Done* (`t-ok`), *Missing* or *Different* (`t-new`), *Extra* (`t-verify`), *Decided in build* (`t-reuse`, with the developer's answer in the note) or *Not reviewed* (`t-reuse`). Omit this section if there is no design. |
 | 2 | Commit map (`id="map"`) | Table: #, short hash, message, purpose in plain words, structure note (blank if fine) |
 | 3 | One section per commit (`id="c1"`, `"c2"`…) | See below |
 | 4 | End-to-end walk (`id="walk"`) | See below |

@@ -90,10 +90,15 @@ flowchart LR
 - One task = one logical commit. Touch only the task's files; if another file must change, stop and report.
 - Refactors are their own task, never mixed into a feature task.
 - If the design is unclear, stop and ask. Don't improvise.
+- Any choice the design and plan don't cover (an edge case, a default, an error path, a limit)
+  is a decision, not just code: make the smallest safe choice and list it in your report.
 - Done means the "Done when" check passes and the existing tests still pass.
 
 ## Open questions
 - (none)
+
+## Decisions made during the build
+- (none yet)
 ````
 
 How to fill in each column:
@@ -143,24 +148,36 @@ and any task built on a provisional default. Then ask one tile:
    - the rules above
    - the testing approach. For TDD: "write the failing test, run it and watch it fail, then
      implement".
-   - **"Do not commit. Report the files you changed and the test result."**
+   - **"Do not commit. Report the files you changed, the test result, and a list headed
+     'Decisions': every choice the design and plan didn't cover, each as what you chose, the
+     other option, and why. Write 'Decisions: none' if there were none."**
 3. **Check.** Look at `git status`. If an agent changed files outside its task's list, stop and
-   show the developer.
-4. **Commit in plan order.** One commit per task, staging only that task's files:
+   show the developer. Read the diff for choices an agent made but didn't list, and add them.
+4. **Decisions.** If the phase has any, stop before committing and show them in the chat: one
+   line each, with the task, what was chosen, the other option and why. Then ask, one question
+   per decision (2 per reply): *Keep it* / *Change it* (say what; an agent redoes that task) /
+   *Back to design* (stop the build; it goes to design-discussion) / *Not sure yet* (keep it for
+   now; the review asks again). Record every answer under "Decisions made during the build" in
+   the plan file, with the task and the answer.
+5. **Commit in plan order.** One commit per task, staging only that task's files:
    `git add <files>` then `git commit -m "<subject>" -m "<body>"`, with no trailers.
-5. **Test.** Run the test command once per phase. Reply with a short summary: each commit's
-   short hash and message, the test result, and "Next: phase N" (or "All phases done").
-6. **On failure,** stop. First show what failed: the task, the failing test or error in a few
+6. **Test.** Run the test command once per phase. Reply with a short summary: each commit's
+   short hash and message, the test result, the decisions settled, and "Next: phase N" (or "All
+   phases done").
+7. **On failure,** stop. First show what failed: the task, the failing test or error in a few
    lines, and your best reading of the cause. Then ask: *Fix with an agent* (a new agent gets
    the error and the task row) / *I'll fix it* (you wait, then rerun the tests) / *Stop here*
    (commits so far stay; nothing else runs).
 
-When every phase is done, give the commit list and suggest `/engineering:implementation-review`
-to review the work together.
+When every phase is done, give the commit list and the plan path, and suggest
+`/engineering:implementation-review` with that plan path, so the review sees the decisions made
+during the build.
 
 ## Red flags
 
 - The plan adds behaviour, files or decisions that are not in the design.
+- A phase committed with decisions the developer hasn't seen, or an agent report with no
+  "Decisions" list.
 - One commit mixes purposes, or two tasks in the same phase touch the same file.
 - A commit message carries an AI attribution trailer.
 - Building starts before "Approve & build", or approval is asked for a plan not shown in the chat.

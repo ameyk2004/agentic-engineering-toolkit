@@ -63,7 +63,8 @@ the detail lives in the review page.
 whole diff once, so you know the full change. Look for the feature's design artifact in
 `~/.claude/design-discussion/*/artifact.json` and read it with `read_artifact`. If you find
 none, say in one line "No design found. Paste its link if there is one." Don't use a tile for
-this. Create the review artifact (`references/artifact.md`), give it its storage for the
+this. If execution-plan built the branch, read its plan file too: its "Decisions made during the
+build" list goes into the design check. Create the review artifact (`references/artifact.md`), give it its storage for the
 *Reviewed* ticks (same file), and introduce it in a reply of its own: the link on its own line;
 one line on what it is ("This is our review page: every commit, finding and the final verdict
 go here"); what is in it now; that its "How to review this branch" box explains the method, and
@@ -72,7 +73,9 @@ looks broken* (fix it first, see `references/artifact.md`).
 
 In the next reply, show two short tables:
 - **Design check**, only if a design exists. Each planned item is *Done (commit)*, *Missing*
-  or *Different*. Anything built that wasn't planned is *Extra*.
+  or *Different*. Anything built that wasn't planned is *Extra*. Each decision made during the
+  build is *Decided in build*, with what the developer answered then; one left *Not sure yet*
+  becomes a question like an *Extra*.
 - **Commit map.** One line per commit. Flag only real structure problems: a commit that mixes
   purposes, a commit that does everything, a refactor mixed into a feature, or fixup commits. A
   tiny unrelated change, such as a typo fix, gets a one-line structure note and is never a
