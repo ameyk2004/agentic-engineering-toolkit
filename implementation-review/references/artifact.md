@@ -6,29 +6,36 @@ sidebar of sections on the left, one page on the right.
 
 ## Setup
 
-- Before the first publish in a session, read the claude-artifacts `guide` on these topics:
-  `pages`, `design` and `diagrams`.
-- Keep the working copy at `~/.claude/implementation-review/<feature-slug>/index.html`. Store
-  the slug and latest version in `artifact.json` beside it.
-- **Copy the template, never retype it.** Start with a file copy (`cp`) of
-  **`assets/review-template.html`** to the working copy. It is an approved, fully filled
-  example. In the copy, change only the `<title>`, the `claude:search` meta and what is inside
-  `<main>`: keep its section structure and class names, replace all of its content, and delete
-  the "Sample review…" line. Never rewrite the `<head>`, `<style>` or `<script>`: one dropped
-  `<style>` tag makes the whole page show its CSS as text.
-- **Check before every publish.** Run `python3 ../design-discussion/scripts/check_page.py
-  <working copy>` (relative to this skill's base directory). It compares the page with the
-  template, checks every tag, diagram and link, and, when Chrome, Chromium or Edge is installed,
-  opens the page in a headless browser and saves a screenshot, `check-page.png`, beside the
-  working copy. Fix every problem it prints. When it passes with a screenshot, look at the
-  screenshot once before publishing. Never publish a page that fails the check.
+Work only on the page's content, never on its CSS or script. A script builds the full page.
+`$S` below is this skill's base directory, and `$D` is `$S/../design-discussion`.
+
+- Before the first publish in a session, read the claude-artifacts `guide` topic `pages` (the
+  server asks for it). Skip `design` and `diagrams`: the template is the design.
+- The working folder is `~/.claude/implementation-review/<feature-slug>/`. Store the slug and
+  latest version in `artifact.json` there.
+- **Start:** `cp $S/assets/review-start.html <folder>/body.html`. It holds only what goes inside
+  `<main>`, in its state after the quick map: fill in every `{{…}}`, and add one commit section
+  per commit. Never read `assets/review-template.html` whole (about 45 KB). For a worked
+  example of a filled commit or the walk, read only that section, between its numbered comments,
+  for example `sed -n '/<!-- 5 COMMIT C3/,/<!-- 6 COMMIT/p'`.
+- **Build:** `python3 $D/scripts/page.py $S/assets/review-template.html <folder>/body.html --title
+  "<Feature> — Review" --search "<two or three plain sentences on what the page is>"`. It writes
+  `index.html` beside it. Later builds need no `--title` or `--search`.
+- **Change:** edit `body.html` with small, targeted edits, reading only the section you change.
+  Then build again.
+- **Check before every publish.** Run `python3 $D/scripts/check_page.py <folder>/index.html`. It
+  compares the page with the template, checks every tag, diagram, link and leftover `{{…}}`,
+  and, when Chrome, Chromium or Edge is installed, renders it and saves `check-page.png` beside
+  it. Fix every problem in `body.html`, build and check again. Look at the screenshot on the
+  first publish and whenever a diagram was added; skip it for text-only edits. Never publish a
+  page that fails the check.
+- **Publish** `index.html` with `publish_files`: the first time with a title and icon, later with
+  the slug and the latest version.
 - **Read it back after every publish.** Call `read_artifact` with the slug and `limit: 1`. Its
   `total_lines` must match the line count the check printed, give or take one. If it doesn't,
-  the page arrived cut off: publish the working copy again.
-- The first publish uses `publish_files` with a title and icon. Later updates use
-  `publish_files` with the slug and the latest version.
-- **If the developer says the page looks broken,** or shows CSS or code as text: run the check,
-  fix what it finds, publish again, and give the link again before going on.
+  the page arrived cut off: publish again.
+- **If the developer says the page looks broken,** or shows CSS or code as text: build, check,
+  publish again, and give the link again before going on.
 
 ## Reviewed ticks
 
@@ -45,7 +52,7 @@ ticks in its own storage, so they survive a republish and you can read them:
 
 ## The page shell
 
-Keep the template's shell exactly; only the content inside `<main>` changes.
+`page.py` keeps the template's shell; `body.html` is only the content inside `<main>`.
 
 - **Sidebar:** `<nav class="toc" aria-label="Contents"></nav>` stays empty. The page builds it
   from the sections, with each commit nested under the commit map and a box that is ticked when
@@ -65,7 +72,7 @@ Keep the template's shell exactly; only the content inside `<main>` changes.
 - **Every section** is `<section id="…">` with an `<h2>`, then `<p class="point">` with its main
   point in one sentence, then the content. A section not reached yet has `class="pending"` and
   only its heading and one `point` line, such as "Written at the end."
-- Use only the building blocks listed in `../design-discussion/references/artifact.md`, plus the
+- Use only the building blocks in `../design-discussion/references/artifact.md` (read just its "Building blocks" section), plus the
   heading row with its checkbox below.
 
 ## Sections, in this order

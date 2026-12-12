@@ -56,10 +56,13 @@ the detail lives in the review page.
 ## Flow
 
 **1. Quick map (one reply).** Find the base branch: `git merge-base HEAD origin/main` (or
-`master` or `develop`). List the commits with `git log --oneline <base>..HEAD` and read the
-whole diff once, so you know the full change. Look for the feature's design artifact in
-`~/.claude/design-discussion/*/artifact.json` and read it with `read_artifact`. If you find
-none, say in one line "No design found. Paste its link if there is one." Don't use a tile for
+`master` or `develop`). List the commits with `git log --oneline <base>..HEAD` and the size with
+`git diff --stat <base>..HEAD`. Up to about 800 changed lines, read the whole diff once. Above
+that, don't load it all: send one `Agent` that reads it and returns the design check rows and
+the commit map with structure notes, and read each commit's diff (`git show <hash>`) only when
+you reach that commit. Look for the feature's design in `~/.claude/design-discussion/*/artifact.json`
+and read the `body.html` beside it (the design without the page's CSS); use `read_artifact`
+only when there is no local copy. If you find none, say in one line "No design found. Paste its link if there is one." Don't use a tile for
 this. If execution-plan built the branch, read its plan file too: its "Decisions made during the
 build" list goes into the design check. Create the review artifact (`references/artifact.md`), give it its storage for the
 *Reviewed* ticks (same file), and introduce it in a reply of its own: the link on its own line;

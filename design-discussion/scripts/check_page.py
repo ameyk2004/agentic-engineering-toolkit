@@ -12,7 +12,8 @@ Structure (always):
   - tags are closed, ids are unique, links inside the page point to something
   - every diagram is valid SVG with a viewBox and a width
   - only the template's classes, no style="" outside diagrams, no Markdown left in the text,
-    no Mermaid, and nothing loaded from outside the page (claude.ai blocks it)
+    no Mermaid, no {{placeholders}} from the start files, and nothing loaded from outside the
+    page (claude.ai blocks it)
 Render (when Chrome, Chromium or Edge is installed): opens the page in a headless browser,
 confirms the page's script ran and built the sidebar, and saves a screenshot beside the page
 (check-page.png) to look at once before publishing.
@@ -349,6 +350,9 @@ def check(path, do_render=True):
         if key in seen:
             errors.append(f'data-review="{key}" is used twice (lines {seen[key]} and {line})')
         seen.setdefault(key, line)
+    body = raw.split("<body", 1)[-1]
+    for m in re.finditer(r"\{\{[^}]*\}\}", re.sub(r"<!--.*?-->", "", body, flags=re.S)):
+        errors.append(f"placeholder left to fill: {m.group(0)[:60]}")
     check_svgs(raw, errors)
     if do_render and not errors:
         render(path, errors, notes)

@@ -6,45 +6,49 @@ sections on the left, one page on the right.
 
 ## Setup
 
-- Before the first publish in a session, read the claude-artifacts `guide` on these topics:
-  `pages`, `design` and `diagrams`.
-- Keep the working copy at `~/.claude/design-discussion/<feature-slug>/index.html`. Store the
-  artifact's slug and latest version in `artifact.json` beside it, so a later session can pick
-  the discussion up again.
-- **Copy the template, never retype it.** Start with a file copy of
-  **`assets/design-template.html`** to the working copy (`cp`, not reading and rewriting it).
-  It is an approved, fully filled example. In the copy, change only the `<title>`, the
-  `claude:search` meta and what is inside `<main>`: keep its section structure and class names,
-  replace all of its content, and delete the "Sample design…" line. Never rewrite the `<head>`,
-  `<style>` or `<script>`: one dropped `<style>` tag makes the whole page show its CSS as text.
-- **Check before every publish.** Run `python3 <this skill's base directory>/scripts/check_page.py
-  <working copy>`. It compares the page with the template, checks every tag, diagram and link,
-  and, when Chrome, Chromium or Edge is installed, opens the page in a headless browser and
-  saves a screenshot, `check-page.png`, beside the working copy. Fix every problem it prints
-  and run it again. When it passes with a screenshot, look at the screenshot once before
-  publishing: the sidebar is there, nothing shows as code, and the diagrams are readable. Never
-  publish a page that fails the check.
+Work only on the page's content, never on its CSS or script. A script builds the full page.
+`$S` below is this skill's base directory.
+
+- Before the first publish in a session, read the claude-artifacts `guide` topic `pages` (the
+  server asks for it). Skip the `design` and `diagrams` topics: the template is the design and
+  the diagram rules are below.
+- The working folder is `~/.claude/design-discussion/<feature-slug>/`. Store the artifact's
+  slug and latest version in `artifact.json` there, so a later session can pick the discussion
+  up again.
+- **Start:** `cp $S/assets/design-start.html <folder>/body.html`. It holds only what goes inside
+  `<main>`, in its Step 1 state: fill in every `{{…}}`. Never read `assets/design-template.html`
+  whole (it is about 60 KB). For a worked example of one section, read only that section, between
+  its numbered comments, for example `sed -n '/<!-- 4 SCENARIOS/,/<!-- 5 CODE/p'`.
+- **Build:** `python3 $S/scripts/page.py $S/assets/design-template.html <folder>/body.html
+  --title "<Feature> — Design" --search "<two or three plain sentences on what the page is>"`.
+  It writes `index.html` beside it, with the template's head and sidebar. Later builds need no
+  `--title` or `--search`.
+- **Change:** edit `body.html` with small, targeted edits. Read only the section you are
+  changing, never the whole file again. Then build again.
+- **Check before every publish.** Run `python3 $S/scripts/check_page.py <folder>/index.html`. It
+  compares the page with the template, checks every tag, diagram, link and leftover `{{…}}`,
+  and, when Chrome, Chromium or Edge is installed, renders the page and saves `check-page.png`
+  beside it. Fix every problem in `body.html`, build and check again. Look at the screenshot on
+  the first publish and whenever a diagram or a new kind of block was added; skip it for
+  text-only edits. Never publish a page that fails the check.
+- **Publish** `index.html` with `publish_files`: the first time with a title, later with the slug
+  and the latest version.
 - **Read it back after every publish.** Call `read_artifact` with the slug and `limit: 1`. Its
   `total_lines` must match the line count the check printed, give or take one. If it doesn't,
-  the page arrived cut off: publish the working copy again.
-- Make every change in the working copy, check it, then publish the file. The first publish uses
-  `publish_files` with a title. Later updates use `publish_files` with the slug and the latest
-  version. Use `edit_version` only for a few words of body text, never near the `<head>`.
-- **If the developer says the page looks broken,** or shows CSS or code as text: run the check
-  on the working copy, fix what it finds (usually a missing `<style>` tag), publish again, and
-  give the link again before going on.
+  the page arrived cut off: publish again.
+- **If the developer says the page looks broken,** or shows CSS or code as text: build, check,
+  publish again, and give the link again before going on.
 
 ### No artifact tool?
 
-If no `publish_files`, `edit_version` or claude-artifacts `guide` tool is available, do not stop.
-Copy the template to `docs/design/<feature-slug>.html` in the repo (create the folder if
-needed). Skip the guide reading and the `artifact.json` file. After every step, update that file
-in place and run the check on it, and tell the developer the path so they can open it in a browser. The sections, the
-template and the lifecycle below stay exactly the same.
+If no `publish_files` tool is available, do not stop. Use `docs/design/<feature-slug>/` in the
+repo as the working folder (create it if needed) and skip the guide and `artifact.json`. After
+every step, build and check, and tell the developer the path of `index.html` so they can open it
+in a browser. Everything else stays the same.
 
 ## The page shell
 
-Keep the template's shell exactly; only the content inside `<main>` changes.
+`page.py` keeps the template's shell; `body.html` is only the content inside `<main>`.
 
 - **Sidebar:** `<nav class="toc" aria-label="Contents"></nav>` stays empty. The page builds it
   from the sections: the feature name, "Design spec", the status label, the progress bar, then

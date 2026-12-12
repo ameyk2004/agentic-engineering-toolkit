@@ -41,10 +41,13 @@ developer to approve, and only then let agents build it, one commit per task.
 - If a design is already in this conversation, for example from design-discussion, use it
   without asking.
 - Otherwise use what the developer points to:
-  - an artifact link: read it with `read_artifact`
+  - an artifact link: if a `~/.claude/design-discussion/*/artifact.json` has the same slug,
+    read the `body.html` beside it (the design without the page's CSS, far smaller); otherwise
+    read it with `read_artifact`
   - any `.md` file: read it
   - nothing given: look in `~/.claude/design-discussion/*/artifact.json` and ask which one, with a
-    tile listing each design by name and a *Paste a link instead* option
+    tile listing each design by name and a *Paste a link instead* option. Read the chosen one's
+    `body.html`.
 - Read the repo enough to know three things:
   - the default branch
   - the test command, from `package.json` scripts, `pytest`, `go test`, a `Makefile` or CI config
@@ -142,7 +145,8 @@ and any task built on a provisional default. Then ask one tile:
 
    Each agent's prompt contains:
    - the plan path and its task row
-   - the design link
+   - where the design is: the path of its `body.html` or `.md` file (the link only when there is
+     no local file), and which sections this task needs, such as "Code design" and "Flow B"
    - the rules above
    - the testing approach. For TDD: "write the failing test, run it and watch it fail, then
      implement".

@@ -1,0 +1,98 @@
+<!-- The review page after the quick map. Copy to body.html, replace every {{…}}, then build
+     with ../design-discussion/scripts/page.py. Add one commit section per commit, like C1 and
+     C2 below. For a worked example of a filled commit or the walk, read only that section of
+     assets/review-template.html, between its numbered section comments. -->
+<header class="doc-head">
+ <h1>{{feature name}}</h1>
+ <p class="summary">{{where the review stands in two or three sentences}}</p>
+ <dl class="meta">
+  <div><dt>Verdict</dt><dd><span class="tag t-ext">In review</span></dd></div>
+  <div><dt>Progress</dt><dd data-step="0" data-steps="{{commits + 1}}">0 of {{commits + 1}} reviewed</dd></div>
+  <div><dt>Branch</dt><dd><code>{{branch}}</code> → <code>{{base}}</code></dd></div>
+  <div><dt>Design</dt><dd><a href="{{design link}}">{{feature}} — Design</a></dd></div>
+ </dl>
+ <div class="callout">
+  <h4>How to review this branch</h4>
+  <ol>
+   <li><b>Picture first.</b> Read the commit map, and look at each commit's diagram before its code, so you know where the change sits in the {{journey name}}.</li>
+   <li><b>Each commit's diff, in the reading order.</b> Read the files marked <i>Read</i> closely, skim the <i>Skim</i> ones, and open a <i>Context</i> file only if the change doesn't make sense without it. Tick <i>Reviewed</i> when you're done.</li>
+   <li><b>One end-to-end walk at the end.</b> Follow two scenarios through the finished code, across all commits. Problems between commits show up here.</li>
+  </ol>
+ </div>
+</header>
+
+<!-- 1 DESIGN CHECK (leave out with no design) -->
+<section id="design-check">
+ <h2>Design check</h2>
+ <p class="point">{{how much of the design is built as planned, in one sentence}}</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Planned item</th><th>Status</th><th>Commit</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td>{{item}}</td><td><span class="tag t-ok">Done</span></td><td class="m">C1</td><td></td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 2 COMMIT MAP -->
+<section id="map">
+ <h2>Commit map</h2>
+ <p class="point">{{the commits in one sentence}}</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>Hash</th><th>Message</th><th>Purpose</th><th>Structure</th></tr></thead>
+  <tbody>
+   <tr><td class="m">C1</td><td><code>{{hash}}</code></td><td><code>{{message}}</code></td><td>{{purpose in plain words}}</td><td></td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 3 COMMIT C1, the one being reviewed now -->
+<section id="c1" class="child current" data-toc="C1 {{short name}}">
+ <div class="h2row"><h2><span class="id">C1</span>{{short name}}</h2><label class="check"><input type="checkbox" data-review="c1-{{hash}}">Reviewed</label></div>
+ <p class="point">{{what the commit does, in one sentence}}</p>
+ <dl class="meta">
+  <div><dt>Hash</dt><dd><code>{{hash}}</code></dd></div>
+  <div><dt>Files</dt><dd>{{n}} files</dd></div>
+  <div><dt>Lines</dt><dd>+{{added}} −{{removed}}</dd></div>
+ </dl>
+ <pre>{{full commit message}}</pre>
+ <p class="note">Message: {{clear, or what is missing}}</p>
+ <figure>
+  <div class="diagram">{{inline svg: this commit's part of the flow highlighted, the rest class="dim"}}</div>
+  <figcaption>{{which steps are this commit}}</figcaption>
+ </figure>
+ <h4>What this changes</h4>
+ <p>{{before, after, and why}}</p>
+ <h4>Reading order</h4>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>#</th><th>File</th><th>Function</th><th>How</th><th>Look for</th></tr></thead>
+  <tbody>
+   <tr><td class="m">1</td><td><code>{{full/path/from/repo/root.ext}}</code></td><td><code>{{function()}}</code></td><td>Read</td><td>{{pointer, not an answer}}</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note">Left out: {{test files, generated files}}</p>
+ <div class="callout"><h4>Your turn</h4><p>Read the files above in order and share what you notice in the chat. The AI's findings appear here after yours.</p></div>
+</section>
+
+<!-- 4 COMMIT C2, not reached yet -->
+<section id="c2" class="child pending" data-toc="C2 {{short name}}">
+ <div class="h2row"><h2><span class="id">C2</span>{{short name}}</h2><label class="check"><input type="checkbox" data-review="c2-{{hash}}">Reviewed</label></div>
+ <p class="point">Not reviewed yet. Comes after C1.</p>
+</section>
+
+<!-- 5 END-TO-END WALK -->
+<section id="walk" class="pending" data-toc="End-to-end walk">
+ <div class="h2row"><h2>End-to-end walk</h2><label class="check"><input type="checkbox" data-review="walk">Reviewed</label></div>
+ <p class="point">Comes after the last commit.</p>
+</section>
+
+<!-- 6 FINDINGS -->
+<section id="findings">
+ <h2>Findings</h2>
+ <p class="point">No findings yet.</p>
+</section>
+
+<!-- 7 SUMMARY -->
+<section id="summary" class="pending">
+ <h2>Summary</h2>
+ <p class="point">Written at the end: your three answers, and where your understanding changed.</p>
+</section>

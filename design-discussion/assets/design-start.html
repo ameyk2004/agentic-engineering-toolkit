@@ -1,0 +1,36 @@
+<!-- The design page at the end of Step 1. Copy to body.html, replace every {{…}}, then build
+     with scripts/page.py. Blocks for later sections: references/artifact.md, "Building blocks".
+     For a worked example of one section, read only that section of assets/design-template.html,
+     between its numbered section comments. -->
+<header class="doc-head">
+ <h1>{{feature name}}</h1>
+ <p class="summary">{{the agreed problem in one or two sentences; at Final, the design in two or three}}</p>
+ <dl class="meta">
+  <div><dt>Status</dt><dd><span class="tag t-reuse">Draft</span></dd></div>
+  <div><dt>Progress</dt><dd data-step="1" data-steps="5">Step 1 of 5</dd></div>
+  <div><dt>Repo</dt><dd>{{repo name}}</dd></div>
+  <div><dt>Last updated</dt><dd>{{date, e.g. 10 Dec 2026}}</dd></div>
+ </dl>
+</header>
+
+<!-- 1 PROBLEM -->
+<section id="problem">
+ <h2>Problem</h2>
+ <p class="point">{{the problem in one sentence}}</p>
+ <p>{{who is affected, what happens today, what should happen}}</p>
+ <div class="cols">
+  <div><h4>In scope</h4><ul><li>{{item}}</li></ul></div>
+  <div><h4>Out of scope</h4><ul><li>{{item}}</li></ul></div>
+ </div>
+ <div class="callout"><h4>Not decided yet</h4><ul><li>{{open question, and when it comes back}}</li></ul></div>
+</section>
+
+<section id="current" class="pending"><h2>Current picture</h2><p class="point">Not discussed yet. Comes in step 2.</p></section>
+<section id="design" class="pending"><h2>Proposed design</h2><p class="point">Not discussed yet. Comes in step 3.</p></section>
+<section id="scenarios" class="pending"><h2>Scenarios</h2><p class="point">Comes in step 3, with the proposed design.</p></section>
+<section id="code" class="pending"><h2>Code design</h2><p class="point">Comes in step 4.</p></section>
+<section id="standards" class="pending"><h2>Standards</h2><p class="point">Comes in step 3.</p></section>
+<section id="risks" class="pending"><h2>Risks and caveats</h2><p class="point">Comes in step 3.</p></section>
+<section id="build" class="pending"><h2>Build plan</h2><p class="point">Comes in step 5.</p></section>
+<section id="tests" class="pending"><h2>Test plan</h2><p class="point">Comes in step 5.</p></section>
+<section id="log" class="pending"><h2>Design log</h2><p class="point">Comes in step 5.</p></section>

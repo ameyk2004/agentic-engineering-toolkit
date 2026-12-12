@@ -78,6 +78,7 @@ walls of text: the chat stays short, and the detail lives in the design page.
 
 - Look for an earlier discussion of this feature in `~/.claude/design-discussion/*/artifact.json`.
   If there is one, ask: *Continue it* (pick up at the first step not yet done) / *Start fresh*.
+  To continue, read that folder's `body.html`, not the published page.
 - Open with at most 5 lines: what you will do together (five short steps: the problem, today's
   code, the system design, the code design, the spec), what they get (one design page that any
   model or agent can build from), and how to steer ("Answer *Not sure yet* whenever you don't
@@ -175,7 +176,8 @@ Use **references/standards.md** in Steps 3 and 4.
 - You are summarising one thing and asking about another in the same reply.
 - You are asking check questions the developer did not ask for, or about names and config values.
 - You created the design page and went on without introducing it.
-- You are about to publish without running `scripts/check_page.py`, or you retyped the page's `<head>`.
+- You are about to publish without running `scripts/check_page.py`, or you edited `index.html` or
+  the template instead of `body.html`, or read the whole template or page again.
 - You are putting a second `AskUserQuestion` call in the same reply.
 - A finding is about naming, style or formatting.
 - You are about to cite an RFC section you have not opened.
